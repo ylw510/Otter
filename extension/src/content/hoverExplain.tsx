@@ -1,5 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createRoot, type Root } from 'react-dom/client'
+import type { Root } from 'react-dom/client'
+import { mountSurface } from './mount'
 import type { ExplainRequest, Message } from '../types'
 import { DOM_ID_PREFIX, prefixedDomId } from '../brand'
 import {
@@ -29,13 +30,11 @@ function ensureHoverMount() {
   hoverHost = document.createElement('div')
   hoverHost.id = prefixedDomId('hover-host')
   document.body.appendChild(hoverHost)
-  const shadow = hoverHost.attachShadow({ mode: 'open' })
-  const mount = document.createElement('div')
-  shadow.appendChild(mount)
-  hoverRoot = createRoot(mount)
+  hoverRoot = mountSurface(hoverHost)
 }
 
 function hideTooltip() {
+  lastEvent = null
   hoverRoot?.render(null)
 }
 
@@ -77,25 +76,8 @@ type TipProps = {
 
 function TooltipView({ left, top, body, loading }: TipProps) {
   return (
-    <div
-      style={{
-        position: 'fixed',
-        left,
-        top,
-        zIndex: 2147483645,
-        maxWidth: 360,
-        padding: '10px 12px',
-        background: '#111',
-        color: '#e4e4e7',
-        borderRadius: 8,
-        border: '1px solid #3f3f46',
-        fontSize: 12,
-        lineHeight: 1.45,
-        boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
-        pointerEvents: 'none',
-      }}
-    >
-      {loading ? '…' : body}
+    <div className="surface tip" role="tooltip" style={{ left, top }}>
+      {loading ? '正在查询释义…' : body}
     </div>
   )
 }
@@ -122,8 +104,8 @@ async function runHoverExplain(e: MouseEvent) {
     ''
 
   const pad = 12
-  const left = Math.min(e.clientX + pad, window.innerWidth - 380)
-  const top = Math.min(e.clientY + pad, window.innerHeight - 120)
+  const left = Math.max(pad, Math.min(e.clientX + pad, window.innerWidth - 360 - pad))
+  const top = Math.max(pad, Math.min(e.clientY + pad, window.innerHeight - 120))
 
   hoverRoot?.render(
     <TooltipView left={left} top={top} body="" loading />,
@@ -136,6 +118,7 @@ async function runHoverExplain(e: MouseEvent) {
       explanation?: string
       error?: string
     }
+    if (e !== lastEvent) return
     if (data?.error) {
       hoverRoot?.render(
         <TooltipView
@@ -156,7 +139,7 @@ async function runHoverExplain(e: MouseEvent) {
       />,
     )
   } catch {
-    hideTooltip()
+    if (e === lastEvent) hideTooltip()
   }
 }
 
@@ -179,16 +162,17 @@ export function initHoverExplain() {
   })
 
   const onMove = (e: MouseEvent) => {
-    lastEvent = e
     if (hoverTimer) clearTimeout(hoverTimer)
     hideTooltip()
-    if (!hoverTranslateEnabled) return
+    if (!hoverTranslateEnabled || e.buttons || !window.getSelection()?.isCollapsed) return
+    lastEvent = e
     hoverTimer = window.setTimeout(() => {
       if (lastEvent) void runHoverExplain(lastEvent)
     }, HOVER_DELAY_MS)
   }
 
   document.addEventListener('mousemove', onMove)
+  document.addEventListener('mousedown', hideTooltip, true)
   document.addEventListener('scroll', hideTooltip, true)
 
   window.addEventListener(

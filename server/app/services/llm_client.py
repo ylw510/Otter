@@ -1,103 +1,82 @@
-"""统一 chat 补全：OpenAI 兼容 SDK 与 Anthropic 双路径。"""
-
-from __future__ import annotations
-
-import os
+"""One reusable SDK client per application lifetime, initialized on first use."""
+import asyncio
 from typing import Any
 
-from openai import AsyncOpenAI
+import anthropic
+import openai
 
-from app.services.llm_settings import LLMSettings, load_llm_settings
-
-_oa_client: AsyncOpenAI | None = None
-_oa_fingerprint: tuple[str, str | None] | None = None
-
-
-def _get_openai_style_client(s: LLMSettings) -> AsyncOpenAI:
-    global _oa_client, _oa_fingerprint
-    fp = (s.api_key, s.base_url)
-    if _oa_client is not None and _oa_fingerprint == fp:
-        return _oa_client
-    kwargs: dict[str, Any] = {"api_key": s.api_key}
-    if s.base_url:
-        kwargs["base_url"] = s.base_url
-    _oa_client = AsyncOpenAI(**kwargs)
-    _oa_fingerprint = fp
-    return _oa_client
+from app.config import LLMSettings, load_llm_settings, settings
+from app.errors import AIError, AITimeout, AIUnavailable, ProviderRateLimit
 
 
-def _use_json_response_format() -> bool:
-    v = (os.getenv("LLM_JSON_RESPONSE_FORMAT") or "1").strip().lower()
-    return v not in ("0", "false", "no", "off")
+class LLMClient:
+    def __init__(self):
+        self._client: openai.AsyncOpenAI | anthropic.AsyncAnthropic | None = None
+        self._config: LLMSettings | None = None
 
+    def _connect(self, config: LLMSettings):
+        sdk = anthropic if config.provider == "anthropic" else openai
+        options: dict[str, Any] = {
+            "api_key": config.api_key,
+            "timeout": sdk.Timeout(settings.ai_timeout, connect=min(3, settings.ai_timeout)),
+            "max_retries": 0,
+        }
+        if config.base_url:
+            options["base_url"] = config.base_url
+        if config.provider == "anthropic":
+            return anthropic.AsyncAnthropic(**options)
+        return openai.AsyncOpenAI(**options)
 
-async def _openai_style_chat(
-    s: LLMSettings,
-    messages: list[dict[str, str]],
-    *,
-    temperature: float,
-    response_format_json: bool,
-) -> str:
-    client = _get_openai_style_client(s)
-    kwargs: dict[str, Any] = {
-        "model": s.model,
-        "messages": messages,
-        "temperature": temperature,
-    }
-    if response_format_json and _use_json_response_format():
-        kwargs["response_format"] = {"type": "json_object"}
-    response = await client.chat.completions.create(**kwargs)
-    raw = response.choices[0].message.content
-    return (raw or "").strip()
+    async def close(self) -> None:
+        if self._client is not None:
+            await self._client.close()
+            self._client = None
+            self._config = None
 
+    async def complete(self, prompt: str, *, temperature: float, json_mode: bool) -> str:
+        try:
+            async with asyncio.timeout(settings.ai_timeout):
+                if self._client is None:
+                    self._config = load_llm_settings()
+                    self._client = self._connect(self._config)
+                assert self._config is not None
+                model = self._config.model
+                if isinstance(self._client, anthropic.AsyncAnthropic):
+                    # Anthropic SDK 2.x no longer accepts temperature.
+                    response = await self._client.messages.create(
+                        model=model,
+                        messages=[{"role": "user", "content": prompt}],
+                        max_tokens=4096 if json_mode else 512,
+                    )
+                    if response.stop_reason in ("max_tokens", "refusal"):
+                        raise AIError()
+                    return "\n".join(
+                        block.text for block in response.content if block.type == "text"
+                    ).strip()
 
-async def _anthropic_chat(
-    s: LLMSettings,
-    messages: list[dict[str, str]],
-    *,
-    temperature: float,
-) -> str:
-    try:
-        from anthropic import AsyncAnthropic
-    except ImportError as e:
-        raise RuntimeError(
-            "Install the anthropic package: pip install anthropic",
-        ) from e
-
-    # 仅 user 内容合并为一条，与当前 explain/rewrite 用法一致
-    text = "\n\n".join(m["content"] for m in messages if m.get("content"))
-    client = AsyncAnthropic(api_key=s.api_key)
-    msg = await client.messages.create(
-        model=s.model,
-        max_tokens=8192,
-        temperature=temperature,
-        messages=[{"role": "user", "content": text}],
-    )
-    if not msg.content:
-        return ""
-    block = msg.content[0]
-    if hasattr(block, "text"):
-        return (block.text or "").strip()
-    return str(block).strip()
-
-
-async def chat_completion(
-    messages: list[dict[str, str]],
-    *,
-    temperature: float = 0.7,
-    response_format_json: bool = False,
-) -> str:
-    """
-    多厂商统一入口。
-    - OpenAI / DeepSeek / Kimi / openai_compatible：OpenAI 官方 Python SDK（base_url 可改）。
-    - Anthropic：官方 anthropic SDK。
-    """
-    s = load_llm_settings()
-    if s.provider == "anthropic":
-        return await _anthropic_chat(s, messages, temperature=temperature)
-    return await _openai_style_chat(
-        s,
-        messages,
-        temperature=temperature,
-        response_format_json=response_format_json,
-    )
+                extra = {}
+                if json_mode and self._config.json_mode:
+                    extra["response_format"] = {"type": "json_object"}
+                completion = await self._client.chat.completions.create(
+                    model=model,
+                    messages=[{"role": "user", "content": prompt}],
+                    temperature=temperature,
+                    **extra,
+                )
+                if not completion.choices:
+                    raise AIError()
+                choice = completion.choices[0]
+                if choice.finish_reason in ("length", "content_filter") or not choice.message:
+                    raise AIError()
+                content = choice.message.content
+                if not isinstance(content, str):
+                    raise AIError()
+                return content.strip()
+        except (TimeoutError, openai.APITimeoutError, anthropic.APITimeoutError) as exc:
+            raise AITimeout() from exc
+        except (openai.RateLimitError, anthropic.RateLimitError) as exc:
+            raise ProviderRateLimit() from exc
+        except (openai.AuthenticationError, anthropic.AuthenticationError) as exc:
+            raise AIUnavailable() from exc
+        except (openai.APIError, anthropic.APIError) as exc:
+            raise AIError() from exc

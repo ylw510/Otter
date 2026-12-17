@@ -6,10 +6,10 @@ SQLite is used by default (`DATABASE_URL`), with SQLAlchemy models in `server/ap
 
 ## Main tables
 
-- `words`: vocabulary item, context, source metadata, and SM-2 review fields
-- `rewrite_history`: original text, rewritten text, style, site, created time
-- `user_preferences`: reserved for future account/sync preferences
+- `words`: vocabulary item, context, explanation, translation, source metadata, and creation time
 
-## Extension mirror
+Legacy tables and scheduling columns remain untouched. New databases create only the `words` table. The pagination index covers owner, creation time and ID. New rows store identical context and sentence text once. Responses fall back to the sentence when the context is absent.
 
-The extension caches words in `chrome.storage.local` for offline UX, while the server remains source of truth when available.
+## Extension storage
+
+The service worker reads and writes words in IndexedDB (database `otter`, table `words`). The extension uses `chrome.storage.local` for configuration.

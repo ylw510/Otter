@@ -17,64 +17,28 @@ export function Test() {
     )
   }
 
+  const details = [
+    ['扩展版本', manifest.version],
+    ['扩展 ID', chrome.runtime.id],
+    ['客户端 API 版本', CLIENT_API_VERSION],
+    ['API 前缀', API_PREFIX],
+    ['后端模式', cfg.backendMode],
+    ['API 地址', cfg.apiBaseUrl || DEFAULT_LOCAL_API_BASE],
+    ['扩展密钥', cfg.localApiKey ? '已设置' : '未设置'],
+    ['悬浮翻译', cfg.hoverTranslateEnabled ? '已开启' : '已关闭'],
+  ]
+
   return (
-    <div className="flex flex-col gap-3 px-4 py-4 text-xs">
-      <p className="text-[11px] text-otter-subtle">
-        开发调试用：扩展环境与 AppConfig 摘要。
-      </p>
-      <dl className="space-y-2 rounded-xl border border-otter-border bg-otter-surface px-3 py-3 font-mono text-[11px] text-otter-ink shadow-otter-sm">
-        <div className="flex justify-between gap-2">
-          <dt className="text-otter-subtle">扩展版本</dt>
-          <dd className="truncate text-right font-medium text-otter-muted">
-            {manifest.version}
-          </dd>
-        </div>
-        <div className="flex justify-between gap-2">
-          <dt className="text-otter-subtle">Client API</dt>
-          <dd className="text-right font-medium text-otter-muted">
-            {CLIENT_API_VERSION}
-          </dd>
-        </div>
-        <div className="flex justify-between gap-2">
-          <dt className="text-otter-subtle">API 前缀</dt>
-          <dd className="text-right font-medium text-otter-muted">
-            {API_PREFIX}
-          </dd>
-        </div>
-        <div className="flex justify-between gap-2">
-          <dt className="text-otter-subtle">Extension ID</dt>
-          <dd
-            className="truncate text-right font-medium text-otter-muted"
-            title={chrome.runtime.id}
-          >
-            {chrome.runtime.id}
-          </dd>
-        </div>
-        <div className="flex flex-col gap-0.5">
-          <dt className="text-otter-subtle">backendMode</dt>
-          <dd className="break-all font-medium text-otter-muted">
-            {cfg.backendMode}
-          </dd>
-        </div>
-        <div className="flex flex-col gap-0.5">
-          <dt className="text-otter-subtle">apiBaseUrl</dt>
-          <dd className="break-all font-medium text-otter-muted">
-            {cfg.apiBaseUrl || DEFAULT_LOCAL_API_BASE}
-          </dd>
-        </div>
-        <div className="flex flex-col gap-0.5">
-          <dt className="text-otter-subtle">localApiKey</dt>
-          <dd className="font-medium text-otter-muted">
-            {cfg.localApiKey ? '（已设置）' : '（未设置）'}
-          </dd>
-        </div>
-        <div className="flex justify-between gap-2">
-          <dt className="text-otter-subtle">hoverTranslateEnabled</dt>
-          <dd className="text-right font-medium text-otter-muted">
-            {cfg.hoverTranslateEnabled ? 'true' : 'false'}
-          </dd>
-        </div>
+    <section className="p-4">
+      <h2 className="mb-3 text-lg font-bold">调试信息</h2>
+      <dl className="panel divide-y divide-otter-border py-1">
+        {details.map(([label, value]) => (
+          <div key={label} className="flex justify-between gap-4 py-3">
+            <dt className="shrink-0 text-otter-muted">{label}</dt>
+            <dd className="text-right font-medium [overflow-wrap:anywhere]">{value}</dd>
+          </div>
+        ))}
       </dl>
-    </div>
+    </section>
   )
 }

@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Icon } from '../../Icon'
+import readingOtter from '../../assets/reading-otter.svg'
+import { wordMeaning } from '../../utils/wordMeaning'
 import type { Word } from '../../types'
 import { getWords } from '../../utils/storage'
 import { WordCard } from '../components/WordCard'
@@ -6,6 +9,9 @@ import { WordCard } from '../components/WordCard'
 export function WordList() {
   const [words, setWords] = useState<Word[]>([])
   const [loading, setLoading] = useState(true)
+
+  const [query, setQuery] = useState('')
+  const [oldestFirst, setOldestFirst] = useState(false)
 
   const reload = useCallback(async () => {
     const list = await getWords()
@@ -44,30 +50,78 @@ export function WordList() {
   }, [reload])
 
   if (loading) {
+    return <p role="status" className="py-16 text-center text-otter-muted">正在读取词汇…</p>
+  }
+
+  if (!words.length) {
     return (
-      <div className="px-4 py-8 text-center text-sm text-otter-muted">
-        加载中…
-      </div>
+      <section className="flex flex-col items-center px-5 pt-8 pb-10 text-center">
+        <img src={readingOtter} width="202" height="132" alt="" />
+        <h2 className="mt-5 text-lg font-bold">收藏你的第一个单词</h2>
+        <p className="mt-2 leading-6 text-otter-muted">
+          在网页上选中单词或短语，点击
+          <strong className="mx-1 inline-flex items-center gap-1 align-middle text-otter-accent">
+            <Icon name="bookmark" size={15} /> 保存
+          </strong>
+          <br />就能在这里查看释义和原句。
+        </p>
+      </section>
     )
   }
 
-  if (words.length === 0) {
-    return (
-      <div className="px-4 py-10 text-center text-sm text-otter-muted">
-        在网页上选中单词，点击{' '}
-        <span className="font-medium text-otter-accent">💾 Save</span>{' '}
-        即可加入列表。
-      </div>
-    )
-  }
+  const search = query.trim().toLowerCase()
+  const matches = search
+    ? words.filter((w) =>
+        [w.word, wordMeaning(w), w.sentence, w.source_title, w.source_site]
+          .some((value) => value?.toLowerCase().includes(search)),
+      )
+    : words
+  const results = oldestFirst ? [...matches].reverse() : matches
 
   return (
-    <ul className="flex max-h-[360px] flex-col gap-2 overflow-y-auto px-3 py-3">
-      {words.map((w) => (
-        <li key={w.id}>
-          <WordCard word={w} />
-        </li>
-      ))}
-    </ul>
+    <section className="flex max-h-[524px] flex-col">
+      <div className="px-4 pt-4 pb-3">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="flex items-center gap-2 text-lg font-bold">
+            我的词汇
+            <span aria-live="polite" className="rounded-full bg-otter-tint px-2 text-xs/5 font-semibold text-otter-accent">
+              {search ? `${results.length} / ${words.length}` : words.length}
+            </span>
+          </h2>
+          <button
+            type="button"
+            onClick={() => setOldestFirst(!oldestFirst)}
+            className="flex items-center gap-1.5 rounded-lg py-1 text-xs text-otter-muted hover:text-otter-accent"
+            title="切换收藏时间排序"
+          >
+            <span className={oldestFirst ? '-scale-y-100' : ''}><Icon name="sort" size={16} /></span>
+            {oldestFirst ? '最早收藏' : '最新收藏'}
+          </button>
+        </div>
+        <div className="relative">
+          <span className="absolute top-1/2 left-3 -translate-y-1/2 text-otter-subtle">
+            <Icon name="search" />
+          </span>
+          <input type="search" aria-label="搜索词汇" placeholder="搜索单词、释义、原句或来源"
+            className="field pl-10" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
+      </div>
+      {results.length ? (
+        <ul className="space-y-3 overflow-y-auto px-4 pb-4 [scrollbar-width:thin]">
+          {results.map((word) => (
+            <li key={word.id}>
+              <WordCard word={word} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="py-12 text-center">
+          <p className="font-semibold">没有找到匹配的词汇</p>
+          <button className="mt-2 text-otter-accent hover:underline" onClick={() => setQuery('')}>
+            清空搜索
+          </button>
+        </div>
+      )}
+    </section>
   )
 }

@@ -1,7 +1,7 @@
 import { speakText } from '../../utils/speakText'
 
 const btn =
-  'inline-flex shrink-0 items-center justify-center rounded-md border border-otter-border bg-otter-surface-raised p-1 text-otter-muted transition-colors hover:border-otter-border-strong hover:text-otter-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-otter-ring focus-visible:ring-offset-1 focus-visible:ring-offset-otter-surface'
+  'inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-otter-tint text-otter-accent hover:bg-otter-accent hover:text-white'
 
 type Props = {
   text: string

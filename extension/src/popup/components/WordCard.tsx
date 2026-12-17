@@ -1,3 +1,4 @@
+import { Icon } from '../../Icon'
 import { useState } from 'react'
 import type { Word } from '../../types'
 import { appendReturnHighlightUrl } from '../../utils/appendReturnHighlightUrl'
@@ -7,11 +8,22 @@ import { SpeakButton } from './SpeakButton'
 
 type Props = { word: Word }
 
-const btnSm =
-  'rounded-md px-2 py-1 text-[11px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-otter-ring focus-visible:ring-offset-1 focus-visible:ring-offset-otter-surface'
+function Sentence({ text, term }: { text: string; term: string }) {
+  const index = text.toLowerCase().indexOf(term.toLowerCase())
+  if (index < 0) return text
+
+  return (
+    <>
+      {text.slice(0, index)}
+      <mark className="bg-transparent font-semibold text-otter-accent">{text.slice(index, index + term.length)}</mark>
+      {text.slice(index + term.length)}
+    </>
+  )
+}
 
 export function WordCard({ word }: Props) {
-  const date = new Date(word.created_at).toLocaleString()
+  const date = new Date(word.created_at)
+  const sentence = word.sentence || word.context_sentence
   const meaning = wordMeaning(word)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(meaning)
@@ -44,94 +56,75 @@ export function WordCard({ word }: Props) {
   }
 
   return (
-    <article className="rounded-xl border border-otter-border bg-otter-surface px-3 py-2.5 shadow-otter-sm transition-shadow duration-150 hover:shadow-otter-card">
-      <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1 font-semibold text-otter-ink">
-          {word.word}
+    <article className="panel [overflow-wrap:anywhere]">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <h3 lang="en" className="text-[19px]/7 font-bold tracking-tight">{word.word}</h3>
+          <SpeakButton text={word.word} />
         </div>
-        <SpeakButton text={word.word} />
-      </div>
-      {word.sentence ? (
-        <p className="mt-1 text-xs leading-relaxed text-otter-muted">
-          {word.sentence}
-        </p>
-      ) : null}
-
-      <div className="mt-2 border-t border-otter-border pt-2">
-        {editing ? (
-          <div className="flex flex-col gap-2">
-            <label className="text-[11px] font-medium text-otter-subtle">
-              释义
-            </label>
-            <textarea
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              rows={3}
-              placeholder="输入中文释义或简短说明…"
-              className="w-full resize-y rounded-lg border border-otter-border bg-otter-surface-raised px-2 py-1.5 text-xs leading-relaxed text-otter-ink placeholder:text-otter-subtle focus:border-otter-accent focus:outline-none focus:ring-1 focus:ring-otter-ring"
-              disabled={saving}
-            />
-            {saveErr ? (
-              <p className="text-[11px] text-otter-danger">{saveErr}</p>
-            ) : null}
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                className={`${btnSm} bg-otter-accent text-white hover:bg-otter-accent-hover disabled:opacity-50`}
-                onClick={() => void save()}
-                disabled={saving}
-              >
-                {saving ? '保存中…' : '保存'}
-              </button>
-              <button
-                type="button"
-                className={`${btnSm} border border-otter-border bg-otter-surface-raised text-otter-muted hover:bg-otter-surface disabled:opacity-50`}
-                onClick={cancelEdit}
-                disabled={saving}
-              >
-                取消
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="flex items-start justify-between gap-2">
-            {meaning ? (
-              <p className="min-w-0 flex-1 text-xs leading-relaxed text-otter-ink">
-                <span className="font-medium text-otter-subtle">释义 · </span>
-                {meaning}
-              </p>
-            ) : (
-              <p className="flex-1 text-xs italic text-otter-subtle">暂无释义</p>
-            )}
-            <button
-              type="button"
-              className={`${btnSm} shrink-0 border border-otter-border bg-otter-surface-raised text-otter-accent hover:border-otter-border-strong hover:text-otter-accent-hover`}
-              onClick={openEdit}
-            >
-              {meaning ? '编辑' : '添加释义'}
-            </button>
-          </div>
+        {!editing && meaning && (
+          <button type="button" onClick={openEdit} title="编辑释义" aria-label="编辑释义"
+            className="flex size-7 shrink-0 items-center justify-center rounded-lg text-otter-subtle hover:bg-otter-tint hover:text-otter-accent">
+            <Icon name="edit" size={16} />
+          </button>
         )}
       </div>
-
-      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-otter-subtle">
-        {word.source_site ? (
-          <span className="rounded-md border border-otter-border bg-otter-surface-raised px-1.5 py-0.5 font-medium text-otter-muted">
-            {word.source_site}
-          </span>
-        ) : null}
-        <span>{date}</span>
-      </div>
-      {word.source_url ? (
-        <a
-          href={appendReturnHighlightUrl(word.source_url, word.word)}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-1 inline-block max-w-full truncate text-[11px] font-medium text-otter-accent underline-offset-2 hover:text-otter-accent-hover hover:underline"
-        >
-          {word.source_title || word.source_url}
-        </a>
-      ) : null}
+      {editing ? (
+        <div className="mt-2">
+          <textarea
+            autoFocus
+            aria-label="释义"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return
+              if (e.key === 'Escape') cancelEdit()
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void save()
+            }}
+            rows={2}
+            placeholder="输入释义或简短说明…"
+            className="field resize-y"
+            disabled={saving}
+          />
+          {saveErr && <p role="alert" className="text-xs text-otter-danger">{saveErr}</p>}
+          <div className="mt-1 flex justify-end gap-2 text-xs">
+            <button className="rounded-lg px-3 text-otter-muted hover:bg-otter-canvas" onClick={cancelEdit} disabled={saving}>
+              取消
+            </button>
+            <button className="primary" onClick={() => void save()} disabled={saving}>
+              {saving ? '保存中…' : '保存'}
+            </button>
+          </div>
+        </div>
+      ) : meaning ? (
+        <p className="mt-1 whitespace-pre-line text-sm leading-relaxed">{meaning}</p>
+      ) : (
+        <button type="button" className="mt-1 py-0.5 font-medium text-otter-accent hover:underline" onClick={openEdit}>
+          ＋ 添加释义
+        </button>
+      )}
+      {sentence && sentence.trim() !== word.word.trim() && (
+        <p className="mt-2.5 border-l-2 border-indigo-200 pl-2.5 leading-relaxed text-otter-muted">
+          <Sentence text={sentence} term={word.word} />
+        </p>
+      )}
+      <footer className="mt-3 flex items-center gap-3 text-xs text-otter-subtle">
+        {word.source_url ? (
+          <a
+            href={appendReturnHighlightUrl(word.source_url, word.word)}
+            target="_blank"
+            rel="noreferrer"
+            title={word.source_title || word.source_url}
+            className="flex min-w-0 items-center gap-0.5 hover:text-otter-accent hover:underline"
+          >
+            <span className="truncate">{word.source_site || word.source_title || word.source_url}</span>
+            <Icon name="link" size={14} />
+          </a>
+        ) : <span className="truncate">{word.source_site}</span>}
+        <time className="ml-auto shrink-0" title={date.toLocaleString()}>
+          {date.toLocaleDateString('zh-CN', { year: 'numeric', month: 'short', day: 'numeric' })}
+        </time>
+      </footer>
     </article>
   )
 }

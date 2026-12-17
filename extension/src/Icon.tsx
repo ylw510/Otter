@@ -1,0 +1,22 @@
+const paths = {
+  book: 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+  settings: 'M4 7h9m4 0h3M4 17h3m4 0h9M17 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM11 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
+  activity: 'M2 12h5l3-9 4 18 3-9h5',
+  search: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6',
+  sort: 'M3 6h10M3 11h7M3 16h4M17 5v14m-4-4 4 4 4-4',
+  edit: 'm15 5 4 4M4 16 17 3a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L8 20l-5 1Z',
+  link: 'M13 5h6v6m0-6L5 19',
+  bookmark: 'M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-5-7 5Z',
+  close: 'm6 6 12 12M6 18 18 6',
+  sparkle: 'M10 4Q9 13 2 13q7 1 8 9 1-8 8-9-7 0-8-9ZM19 2v6m-3-3h6',
+}
+
+export function Icon({ name, size = 18 }: { name: keyof typeof paths; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"
+      strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
+      <path d={paths[name]} />
+    </svg>
+  )
+}

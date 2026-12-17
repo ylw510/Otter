@@ -10,6 +10,11 @@ const outDir = process.env.EXTENSION_OUT_DIR?.trim() || 'dist'
 
 // https://vite.dev/config/
 export default defineConfig({
-  build: { outDir, emptyOutDir: true },
+  build: {
+    outDir, emptyOutDir: true,
+    rollupOptions: { input: { database: 'src/db/offscreen.html' } },
+  },
+  worker: { format: 'es' },
+  optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
   plugins: [tailwindcss(), react(), crx({ manifest })],
 })

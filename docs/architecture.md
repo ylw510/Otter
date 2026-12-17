@@ -1,26 +1,14 @@
-# 架构说明
+# 扩展架构
 
 [English](architecture.en.md)
 
-Otter 采用扩展优先架构：Chrome 扩展是唯一用户界面，FastAPI 后端通过后端客户端抽象接入。
+- 内容脚本显示划词菜单、悬浮翻译和改写界面。在页面中调用浏览器 Translator API，以便首次下载语言包时响应用户点击。
+- 弹窗显示词汇、设置和调试信息。备份管理在独立的扩展标签页打开，选择文件时不会因为弹窗失焦而中断。
+- Manifest V3 Service Worker 校验消息来源，负责模型直连、词库请求、下载状态和备份定时器。网页内容脚本只能获得翻译方式和悬浮开关这两项设置。
+- 离屏文档按需创建，持有专用 Worker 和用于下载的 Blob URL。SQLite WASM 在该 Worker 中使用 OPFS 的 `opfs-sahpool` 文件系统，单个连接串行处理 SQL。扩展打包所有脚本与 WASM，无需运行时下载 SQLite。
 
-## 分层
+## 备份流程
 
-- 内容脚本：划词菜单、悬停解释、改写 UI、站点适配器
-- Service Worker：网络边界与后端路由
-- 后端：SQLite 持久化、PromptLoader 渲染、LLM 调用
+数据库写入和版本标记在同一事务中提交。自动备份比较当前标记与最近一次成功备份的标记。每份快照携带导出时的标记，下载期间新增的内容仍会触发后续备份。
 
-## API 与兼容
-
-- 业务接口统一在 `/api/v1/`
-- `GET /health` 用于兼容性检查
-- 扩展请求携带 `Client-API-Version`
-
-## 后端模式
-
-- Local：默认 `http://localhost:8000`，可选 `Extension-Key`
-- Hosted：用户自定义兼容 API 地址
-
-## CORS
-
-`CORS_ORIGINS` 与 `CORS_ALLOW_ORIGIN_REGEX` 仅是浏览器来源控制，不能替代鉴权、TLS 与网络隔离。
+备份页面将选择的文件通过临时 Blob URL 交给离屏文档。导入先在只读内存连接中验证数据库标识、版本、结构与完整性，再将允许的列用参数绑定写入本机数据库。替换前会复核本机版本，避免覆盖用户确认之后发生的变更。

@@ -53,3 +53,7 @@ button:disabled {
     @apply rounded-lg bg-otter-accent px-4 py-2 font-semibold text-white hover:bg-otter-accent-hover;
   }
 }
+
+body:has(.backup) { width: 100%; }
+.backup .panel { padding: clamp(16px, 4vw, 24px); }
+.backup input { accent-color: var(--color-otter-accent); }

@@ -1,4 +1,4 @@
-import { execSync, spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -37,11 +37,19 @@ function createZip(srcDir, dest) {
       '-Command',
       `Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::CreateFromDirectory('${absSrc.replace(/'/g, "''")}', '${absDest.replace(/'/g, "''")}', 'Optimal', $false)`,
     ], { stdio: 'inherit', shell: true })
-    if (r.status !== 0) process.exit(r.status ?? 1)
+    if (r.status !== 0) throw new Error('Failed to create extension archive')
   } else {
-    execSync(`cd "${absSrc}" && zip -r "${absDest}" .`, { stdio: 'inherit' })
+    execFileSync('zip', ['-r', absDest, '.'], { cwd: absSrc, stdio: 'inherit' })
   }
 }
 
-createZip(outDir, zipPath)
-console.log('Wrote', zipPath)
+// Pack into a new file so removed modules and old hashed chunks cannot survive a rebuild.
+const staging = fs.mkdtempSync(path.join(path.dirname(zipPath), '.otter-pack-'))
+try {
+  const archive = path.join(staging, 'extension.zip')
+  createZip(outDir, archive)
+  fs.renameSync(archive, zipPath)
+  console.log('Wrote', zipPath)
+} finally {
+  fs.rmSync(staging, { recursive: true, force: true })
+}

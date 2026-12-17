@@ -1,13 +1,9 @@
 /* eslint-disable react-refresh/only-export-components */
 import type { Root } from 'react-dom/client'
 import { mountSurface } from './mount'
-import type { ExplainRequest, Message } from '../types'
+import { getContextSentence } from '../utils/dom'
+import { explain, preferences } from './translation'
 import { DOM_ID_PREFIX, prefixedDomId } from '../brand'
-import {
-  loadAppConfig,
-  normalizeHoverTranslateEnabled,
-} from '../config/appConfig'
-import { STORAGE_KEYS } from '../constants'
 
 const HOVER_DELAY_MS = 800
 
@@ -15,7 +11,6 @@ let hoverHost: HTMLDivElement | null = null
 let hoverRoot: Root | null = null
 let hoverTimer: ReturnType<typeof setTimeout> | null = null
 let lastEvent: MouseEvent | null = null
-let hoverTranslateEnabled = true
 
 function isOtterUi(e: MouseEvent): boolean {
   return e.composedPath().some(
@@ -47,7 +42,7 @@ function caretRangeFromPoint(x: number, y: number): Range | null {
   ).caretRangeFromPoint(x, y)
 }
 
-function getHoveredWord(e: MouseEvent): string | null {
+function getHoveredWord(e: MouseEvent) {
   const target = e.target as HTMLElement | null
   if (!target) return null
   const isContent = target.closest(
@@ -64,7 +59,7 @@ function getHoveredWord(e: MouseEvent): string | null {
     return null
   }
   const raw = range.toString().trim().replace(/[^a-zA-Z'-]/g, '')
-  return raw.length > 1 ? raw : null
+  return raw.length > 1 ? { text: raw, sentence: getContextSentence(raw, range).slice(0, 240) } : null
 }
 
 type TipProps = {
@@ -83,7 +78,7 @@ function TooltipView({ left, top, body, loading }: TipProps) {
 }
 
 async function runHoverExplain(e: MouseEvent) {
-  if (!hoverTranslateEnabled) {
+  if (!preferences.hoverTranslateEnabled) {
     hideTooltip()
     return
   }
@@ -98,11 +93,6 @@ async function runHoverExplain(e: MouseEvent) {
     return
   }
 
-  const sentence =
-    (e.target instanceof Node &&
-      (e.target as HTMLElement).textContent?.slice(0, 240)) ||
-    ''
-
   const pad = 12
   const left = Math.max(pad, Math.min(e.clientX + pad, window.innerWidth - 360 - pad))
   const top = Math.max(pad, Math.min(e.clientY + pad, window.innerHeight - 120))
@@ -112,59 +102,23 @@ async function runHoverExplain(e: MouseEvent) {
   )
 
   try {
-    const payload: ExplainRequest = { text: word, sentence }
-    const msg: Message<ExplainRequest> = { type: 'EXPLAIN_TEXT', payload }
-    const data = (await chrome.runtime.sendMessage(msg)) as {
-      explanation?: string
-      error?: string
-    }
+    const { explanation: body } = await explain(word, 'hover')
     if (e !== lastEvent) return
-    if (data?.error) {
-      hoverRoot?.render(
-        <TooltipView
-          left={left}
-          top={top}
-          body={data.error}
-          loading={false}
-        />,
-      )
-      return
-    }
-    hoverRoot?.render(
-      <TooltipView
-        left={left}
-        top={top}
-        body={data?.explanation ?? ''}
-        loading={false}
-      />,
-    )
-  } catch {
-    if (e === lastEvent) hideTooltip()
+    hoverRoot?.render(<TooltipView left={left} top={top} body={body} loading={false} />)
+  } catch (error) {
+    if (e !== lastEvent) return
+    const body = error instanceof Error ? error.message : '获取释义失败'
+    hoverRoot?.render(<TooltipView left={left} top={top} body={body} loading={false} />)
   }
 }
 
 export function initHoverExplain() {
   ensureHoverMount()
-
-  void loadAppConfig().then((c) => {
-    hoverTranslateEnabled = c.hoverTranslateEnabled
-  })
-
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local') return
-    const ch = changes[STORAGE_KEYS.hoverTranslateEnabled]
-    if (!ch) return
-    hoverTranslateEnabled = normalizeHoverTranslateEnabled(ch.newValue)
-    if (!hoverTranslateEnabled) {
-      if (hoverTimer) clearTimeout(hoverTimer)
-      hideTooltip()
-    }
-  })
-
   const onMove = (e: MouseEvent) => {
+    if (!e.isTrusted) return
     if (hoverTimer) clearTimeout(hoverTimer)
     hideTooltip()
-    if (!hoverTranslateEnabled || e.buttons || !window.getSelection()?.isCollapsed) return
+    if (!preferences.hoverTranslateEnabled || e.buttons || !window.getSelection()?.isCollapsed) return
     lastEvent = e
     hoverTimer = window.setTimeout(() => {
       if (lastEvent) void runHoverExplain(lastEvent)
@@ -175,12 +129,10 @@ export function initHoverExplain() {
   document.addEventListener('mousedown', hideTooltip, true)
   document.addEventListener('scroll', hideTooltip, true)
 
-  window.addEventListener(
-    'blur',
-    () => {
-      if (hoverTimer) clearTimeout(hoverTimer)
-      hideTooltip()
-    },
-    true,
-  )
+  const resetHover = () => {
+    if (hoverTimer) clearTimeout(hoverTimer)
+    hideTooltip()
+  }
+  window.addEventListener('blur', resetHover, true)
+  return resetHover
 }

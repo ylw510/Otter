@@ -8,8 +8,6 @@ Adapters isolate site-specific DOM details from generic content-script behavior.
 
 - `match()`: whether adapter is active on current page
 - `getInputBoxes()`: provide additional rewrite targets
-- `injectRewriteButton()`: reserved for special injection cases
-- `extractContext()`: optional short context extraction
 
 ## Built-in
 

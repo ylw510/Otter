@@ -5,6 +5,7 @@ import { appendReturnHighlightUrl } from '../../utils/appendReturnHighlightUrl'
 import { updateWord } from '../../utils/storage'
 import { wordMeaning } from '../../utils/wordMeaning'
 import { SpeakButton } from './SpeakButton'
+import { Phonetic } from './Phonetic'
 
 type Props = { word: Word }
 
@@ -23,7 +24,7 @@ function Sentence({ text, term }: { text: string; term: string }) {
 
 export function WordCard({ word }: Props) {
   const date = new Date(word.created_at)
-  const sentence = word.sentence || word.context_sentence
+  const sentence = word.sentence
   const meaning = wordMeaning(word)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(meaning)
@@ -69,6 +70,7 @@ export function WordCard({ word }: Props) {
           </button>
         )}
       </div>
+      <Phonetic key={word.word} text={word.word} />
       {editing ? (
         <div className="mt-2">
           <textarea

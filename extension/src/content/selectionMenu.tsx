@@ -4,9 +4,10 @@ import { Icon } from '../Icon'
 import type { Root } from 'react-dom/client'
 import { mountSurface } from './mount'
 import { useEffect, useState } from 'react'
-import { APP_NAME, LOG_PREFIX, prefixedDomId } from '../brand'
-import type { ExplainRequest, Message } from '../types'
-import { getContextSentence, siteLabel } from '../utils/dom'
+import { APP_NAME, prefixedDomId } from '../brand'
+import type { ExplainResponse } from '../types'
+import { explain, preferences, selectionSource } from './translation'
+import { getContextSentence } from '../utils/dom'
 import { saveWord } from '../utils/storage'
 
 let host: HTMLDivElement | null = null
@@ -42,6 +43,7 @@ function eventPathIncludesBrandHost(e: Event): boolean {
 }
 
 type MenuProps = {
+  sentence: string
   text: string
   top: number
   left: number
@@ -49,12 +51,13 @@ type MenuProps = {
   onDone: () => void
 }
 
-function FloatingMenu({ text, top, left, above, onDone }: MenuProps) {
+function FloatingMenu({ text, sentence, top, left, above, onDone }: MenuProps) {
   const [toast, setToast] = useState<string | null>(null)
   const [isError, setIsError] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [explainBusy, setExplainBusy] = useState(false)
-  const [explainText, setExplainText] = useState<string | null>(null)
+  const [progress, setProgress] = useState('')
+  const browser = preferences.translationMode === 'browser'
+  const [result, setResult] = useState<ExplainResponse | null>(null)
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -81,26 +84,15 @@ function FloatingMenu({ text, top, left, above, onDone }: MenuProps) {
     setToast(null)
     const payload = {
       word: text,
-      sentence: getContextSentence(text),
-      source_url: location.href,
-      source_site: siteLabel(),
-      source_title: document.title || undefined,
+      sentence,
+      explanation: result?.explanation,
+      ...selectionSource(),
     }
-    console.info(`${LOG_PREFIX}[Save] click → saveWord()`, {
-      word: payload.word,
-      source_site: payload.source_site,
-      source_url: payload.source_url.slice(0, 120),
-    })
     try {
-      const result = await saveWord(payload)
-      console.info(`${LOG_PREFIX}[Save] saveWord() resolved`, {
-        id: result.id,
-        word: result.word,
-      })
+      await saveWord(payload)
       setToast('已保存到我的词汇')
       setIsError(false)
     } catch (e) {
-      console.error(`${LOG_PREFIX}[Save] saveWord() rejected`, e)
       setToast(e instanceof Error && e.message ? e.message : '保存失败')
       setIsError(true)
     } finally {
@@ -110,32 +102,15 @@ function FloatingMenu({ text, top, left, above, onDone }: MenuProps) {
 
   const handleExplain = async () => {
     setToast(null)
-    setExplainBusy(true)
-    setExplainText(null)
+    setProgress(browser ? '正在翻译…' : '正在查询释义…')
+    setResult(null)
     try {
-      const payload: ExplainRequest = {
-        text,
-        sentence: getContextSentence(text),
-      }
-      const msg: Message<ExplainRequest> = {
-        type: 'EXPLAIN_TEXT',
-        payload,
-      }
-      const data = (await chrome.runtime.sendMessage(msg)) as {
-        explanation?: string
-        error?: string
-      }
-      if (data?.error) {
-        setToast(data.error)
-        setIsError(true)
-      } else {
-        setExplainText(data?.explanation ?? '')
-      }
-    } catch {
-      setToast('获取释义失败')
+      setResult(await explain({ text, sentence }, setProgress))
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : '获取释义失败')
       setIsError(true)
     } finally {
-      setExplainBusy(false)
+      setProgress('')
     }
   }
 
@@ -143,28 +118,31 @@ function FloatingMenu({ text, top, left, above, onDone }: MenuProps) {
     '--anchor': `${left}px`,
     ...(above ? { bottom: window.innerHeight - top + 8 } : { top: top + 50 }),
   }
-  const busy = saving || explainBusy || (!!toast && !isError)
+  const busy = saving || !!progress || (!!toast && !isError)
 
   return (
     <>
       <div className="surface tools" style={{ top, left }} onMouseDown={(e) => e.preventDefault()}>
         <button type="button" className="primary" title={`${APP_NAME} · 保存到词汇表`}
-          disabled={busy} onClick={() => void handleSave()}>
-          <Icon name="bookmark" size={16} /> {saving ? '保存中' : '保存'}
+          disabled={busy || result?.saved} onClick={() => void handleSave()}>
+          <Icon name="bookmark" size={16} /> {result?.saved ? '已保存' : saving ? '保存中' : '保存'}
         </button>
-        <button type="button" disabled={busy} onClick={() => void handleExplain()}>
-          <Icon name="book" size={16} /> {explainBusy ? '查询中' : '解释'}
+        <button type="button" disabled={busy} onClick={e => { if (e.isTrusted) void handleExplain() }}>
+          <Icon name="book" size={16} /> {browser ? '翻译' : '解释'}
         </button>
       </div>
-      {!toast && explainText !== null && (
+      {progress && <div className="toast" style={feedbackPosition} role="status">{progress}</div>}
+      {!toast && result && (
         <div className="surface explanation" style={feedbackPosition} role="status">
           <div className="heading">
             <Icon name="book" /> {text}
+            {result.cached && <small>本地缓存</small>}
             <button className="close" aria-label="关闭释义" onClick={onDone}>
               <Icon name="close" />
             </button>
           </div>
-          {explainText || '暂无释义'}
+          {result.explanation}
+          {result.saved === false && <div className="save-error" role="alert">自动收藏失败，请点击「保存」重试。</div>}
         </div>
       )}
       {toast && (
@@ -197,8 +175,6 @@ export function initSelectionMenu() {
         return
       }
 
-      console.log(`${LOG_PREFIX} selected:`, selected)
-
       let rect: DOMRect | null = null
       if (selection && selection.rangeCount > 0) {
         rect = selection.getRangeAt(0).getBoundingClientRect()
@@ -206,19 +182,11 @@ export function initSelectionMenu() {
         lastSelectionSnapshot &&
         lastSelectionSnapshot.text === selected
       ) {
-        console.info(
-          `${LOG_PREFIX} rangeCount=0 but text matches cache (e.g. X.com cleared range); using cached rect`,
-        )
         rect = lastSelectionSnapshot.rect
       }
 
       if (!rect || (rect.width === 0 && rect.height === 0)) {
-        const fallback = new DOMRect(e.clientX, e.clientY, 0, 0)
-        console.warn(
-          `${LOG_PREFIX} no usable rect; anchoring menu to pointer`,
-          { rangeCount: selection?.rangeCount, selected },
-        )
-        rect = fallback
+        rect = new DOMRect(e.clientX, e.clientY, 0, 0)
       }
 
       /** fixed + getBoundingClientRect 均为视口坐标，禁止再加 scrollX/Y（否则菜单会跑出屏幕） */
@@ -229,9 +197,11 @@ export function initSelectionMenu() {
       const margin = Math.min(100, window.innerWidth / 2)
       const left = Math.max(margin, Math.min(center, window.innerWidth - margin))
 
+      const sentence = getContextSentence(selected)
       reactRoot?.render(
         <FloatingMenu
-          key={selected}
+          key={JSON.stringify([selected, sentence])}
+          sentence={sentence}
           text={selected}
           top={top}
           above={above}

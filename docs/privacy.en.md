@@ -1,24 +1,23 @@
 # Privacy
 
-English | [中文版](privacy.md)
+[中文版](privacy.md)
 
-## Local-first default
+## Translation
 
-Local backend (`http://localhost:8000`) is the recommended default. Vocabulary, sentence context, and LLM requests stay under your control.
+- Browser mode may download language packs. Translation runs on device without automatic remote fallback.
+- Direct mode sends selections with nearby text or input for rewriting to the chosen model provider. Enabling hover sends words and context automatically and can incur charges. Choose a trusted provider.
+- Clicking 刷新列表 (Refresh list) sends the key currently entered to the selected provider to request model IDs. It sends no page content and does not save your settings.
+- For DeepSeek, clicking 查询 API 余额 (Check API balance) sends the saved key to the official DeepSeek balance endpoint. This check sends no page content. Results appear only in Settings and are never stored or backed up.
+- API keys are stored unencrypted in local extension settings. Access is restricted to trusted extension contexts. Switching modes retains the key. To remove it, clear the key field, choose browser mode and save.
 
-## Data flow
+## Storage and downloads
 
-1. Extension -> backend: rewrite, explain, save and edit requests. Editing a missing record also sends its word, context and source to the current backend. Choose a trusted destination before switching servers.
-2. Backend -> LLM provider: only when provider keys are configured on backend
+By default, clicking Explain in a regular window saves the selection, sentence, explanation, page title and source URL to the local vocabulary database on success, including cache hits. Hover previews skip automatic saving. Turn off 解释后自动收藏 under 设置 → 模型直连 to opt out. Clearing the cache leaves saved vocabulary intact.
 
-## Local vs Hosted
+By default, local extension storage caches up to 200 model explanations for reuse within seven days. Under 设置 → 模型直连 → 解释缓存, you can adjust the lifetime (1–365 days) and capacity (1–2,000 entries). Entries have hashed identifiers, but the explanations may quote source text. Private tabs bypass this cache. Clear it in 设置 → 模型直连. Backups exclude the cache and include explanations saved on vocabulary cards. Phonetic lookups use the bundled dictionary offline.
 
-- Local: data on your machine
-- Hosted: data on operator infrastructure
-- Optional `Extension-Key` is for local gated deployments only in OSS defaults
+The vocabulary database lives in the current browser profile's OPFS. An offscreen document and a dedicated worker manage SQLite. The extension requests `unlimitedStorage` to prevent storage eviction. Removing the extension or profile can still remove its data.
 
-## OSS defaults
+Manual exports and opt-in automatic backups use the browser downloads permission to write SQLite files. Automatic backups use alarms to check for changes. Otter tracks only its recorded download ID. Unencrypted files contain vocabulary, context, meanings, sources and timestamps. Settings and API keys are excluded. Removing the extension leaves downloaded files on disk.
 
-- No built-in analytics SDK
-- No advertising trackers
-- No LLM provider secrets in extension source
+The extension ships without analytics SDKs, ad trackers or provider credentials.

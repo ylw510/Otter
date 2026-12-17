@@ -1,0 +1,39 @@
+import type { AppConfig } from '../config/appConfig'
+import type { ExplainRequest, Message, RewriteRequest } from '../types'
+import { saveVocabulary } from './database'
+import { explainOnce } from './explanationCache'
+import { createDirectClient } from './directClient'
+
+export async function handleTranslation(cfg: AppConfig, message: Message, incognito = false) {
+  if (message.hover && !cfg.hoverTranslateEnabled) throw new Error('悬浮翻译已关闭')
+  if (cfg.translationMode === 'browser') {
+    if (message.type === 'EXPLAIN_TEXT') throw new Error('已切换到浏览器翻译，请重新选词')
+    throw new Error('英文改写需要在 Otter 设置中选择「模型直连」')
+  }
+  const client = createDirectClient(cfg.direct)
+  try {
+    if (message.type === 'EXPLAIN_TEXT') {
+      const input = message.payload as ExplainRequest
+      if (incognito) return await client.explain(input)
+      const result = await explainOnce(cfg.direct, input, () => client.explain(input))
+      // A hover and a click may share a request. Only the click carries the page source.
+      if (!cfg.autoSaveOnExplain || message.hover || !message.source || !result.explanation.trim()) return result
+      try {
+        await saveVocabulary({
+          ...message.source, word: input.text, sentence: input.sentence, explanation: result.explanation,
+        })
+        return { ...result, saved: true }
+      } catch {
+        // Keep the explanation visible and allow a manual retry without another API request.
+        return { ...result, saved: false }
+      }
+    }
+    return await client.rewrite(message.payload as RewriteRequest)
+  } catch (error) {
+    if (error instanceof Error && error.name === 'TimeoutError') throw new Error('请求超时，请稍后重试', { cause: error })
+    if (error instanceof TypeError) {
+      throw new Error('无法连接模型服务，请检查网络和 API 地址', { cause: error })
+    }
+    throw error
+  }
+}

@@ -1,48 +1,35 @@
-# Node / frontend
+# Dependencies, builds and local test output
 node_modules/
 dist/
+dist-ssr/
+.vite/
 coverage/
+/build/
+/extension/public/phonetics/
+/extension/otter-extension.zip
+logs/
 *.log
 npm-debug.log*
 
-# Python
-.venv/
-venv/
-__pycache__/
-*.py[cod]
-*$py.class
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-
-# Env & secrets
+# Local settings, credentials and databases
+*.local
 .env
 .env.*
 !.env.example
-server/.env
-
-# Databases (local dev)
+.mcp.json
 *.db
 *.sqlite
 *.sqlite3
 
-# OS / editor
+# Editor and OS files
 .DS_Store
+Thumbs.db
 .idea/
-.vscode/
+.vscode/*
+!.vscode/extensions.json
 *.swp
 *.swo
-
-# Extension build output
-extension/dist/
-extension/.vite/
-
-# Local MCP server config (per-developer)
-.mcp.json
-
-# Root CLI default outputs (see otter-extension.sh)
-/build/
-
-# Misc
-*.egg-info/
-htmlcov/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln

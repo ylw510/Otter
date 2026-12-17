@@ -1,21 +1,10 @@
-# Prompts
+# Model prompts
 
-English | [中文版](prompts.md)
+[中文版](prompts.md)
 
-Prompts are versioned text files in `server/prompts/` (for example `rewrite_v1.txt`, `explain_v1.txt`), not embedded in Python source.
+[directClient.ts](../extension/src/background/directClient.ts) defines the direct model system prompts. User content is sent as a separate JSON message.
 
-## Prompt roles
+- Explanations use a word and sentence to produce a concise Chinese explanation and an English example.
+- Rewriting supplies the input text and specifies the requested styles in the system prompt. The extension validates the returned JSON mapping of style names to strings.
 
-- `rewrite_v1`: Chinese/broken English -> native English, multi-style JSON output
-- `explain_v1`: vocabulary explanation for Chinese-speaking engineers
-
-## Contract
-
-- Rewrite input: text + style list; output: JSON object keyed by styles
-- Explain input: term + optional sentence; output: concise plain text explanation
-
-## Versioning
-
-- Controlled by `PROMPT_VERSION_REWRITE` and `PROMPT_VERSION_EXPLAIN`
-- Rendered through `PromptLoader`
-- Bump prompt versions for output-shape changes
+Browser translation does not use these prompts.

@@ -1,15 +1,12 @@
-# Data model (server)
+# Vocabulary database
 
-English | [中文版](data-model.md)
+[中文版](data-model.md)
 
-SQLite is used by default (`DATABASE_URL`), with SQLAlchemy models in `server/app/models/`.
+SQLite WASM uses the logical OPFS path `/otter.db`. Export a standard, standalone SQLite snapshot from the backup tab. The underlying OPFS pool files are internal to SQLite.
 
-## Main tables
+[words.ts](../extension/src/db/words.ts) defines and validates the schema. Files use `application_id` = `0x4f545452` (OTTR) and `user_version` = 1.
 
-- `words`: vocabulary item, context, explanation, translation, source metadata, and creation time
+- `words` stores UUIDs, words, sentences, translations, explanations, source URLs, sites, titles and millisecond timestamps. An index orders rows by descending `created_at` and `id`.
+- `meta` stores a revision token updated on every successful change.
 
-Legacy tables and scheduling columns remain untouched. New databases create only the `words` table. The pagination index covers owner, creation time and ID. New rows store identical context and sentence text once. Responses fall back to the sentence when the context is absent.
-
-## Extension storage
-
-The service worker reads and writes words in IndexedDB (database `otter`, table `words`). The extension uses `chrome.storage.local` for configuration.
+Preferences, model credentials and backup progress live separately in `chrome.storage.local`.

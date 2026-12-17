@@ -32,7 +32,7 @@ function ensureRewriteMount() {
   rewriteRoot = mountSurface(rewriteHost)
 }
 
-export function closeRewritePanel() {
+function closeRewritePanel() {
   rewriteRoot?.render(null)
 }
 
@@ -63,7 +63,7 @@ function RewritePanelView({ text, targetInput, onClose }: PanelProps) {
           setLoading(false)
           return
         }
-        // Older or third-party servers may return empty or malformed variants.
+        // Validate variants before offering to replace the input.
         const valid = Array.isArray(data?.results)
           ? data.results.filter((r) =>
               DEFAULT_STYLES.includes(r?.style) && typeof r.text === 'string' && r.text.trim(),

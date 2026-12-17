@@ -1,105 +1,118 @@
-# Otter — AI 浏览器副驾
+# <img src="extension/icons/icon48.png" width="36" alt=""> Otter · 浏览器英语助手
 
-[English](README.en.md) | 中文版
+[English](README.en.md) · [快速安装](#快速安装) · [划词与复习](#从划词到复习) · [模型直连与改写](#模型直连与改写) · [备份与恢复](#备份与恢复) · [从源码构建](#从源码构建)
 
-Otter 是一个浏览器内的 AI 英语副驾，让阅读与写作形成闭环：在网页中直接完成划词保存、词汇解释和英文改写。
+在英文网页上选中一个短语，查看中文译文，连同原句一起收藏。下次即使只记得其中一个词，也能搜到当时的原句。
 
-## 为什么做这个
+Otter 是一个独立的 Chrome 扩展。**划词收藏和浏览器内置翻译无需 API Key，也无需启动服务器。** 配置自己的模型密钥后，还可以结合上下文查词、改写英文。
 
-很多英语工具是割裂的独立应用。Otter 采用浏览器原生形态：Chrome 扩展是唯一用户界面，FastAPI 后端是可替换实现层。
+![在介绍海獭的文章中选中 drift apart，点击「翻译」查看「逐渐分离」，旁边可直接保存](docs/screenshots/reading.png)
 
-## 核心能力
+## 快速安装
 
-- 划词保存并记录来源上下文
-- 结合句子上下文的 AI 解释
-- 中文/不地道英文改写为自然英文（多风格）
-- 悬停解释（防抖触发）
+1. 解压 `otter-extension.zip`，把文件夹放在准备长期保留的位置。只有源码时，先[构建扩展](#从源码构建)。
+2. 在 Chrome 地址栏打开 `chrome://extensions`，开启右上角的「开发者模式」。
+3. 点击「加载已解压的扩展程序」，选择包含 `manifest.json` 的扩展目录。从源码构建时选择 `build/extension/`。
+4. 在浏览器工具栏的扩展程序菜单中固定 Otter，刷新已打开的英文网页。
 
-## 架构概览
+扩展要求 Chrome 116 或更高版本。要用内置英译中，请使用桌面版 Chrome 138 或更高版本，且设备和网页需支持 [Translator API](https://developer.chrome.com/docs/ai/translator-api)。首次使用时，点击「翻译」可能会触发语言包下载。如果内置翻译不可用，仍可收藏词汇，Otter 不会自动把文本发送给模型服务商。
 
-- 扩展仅负责 UI（`extension/`）
-- 通过后端客户端抽象切换 Local / Hosted
-- FastAPI 后端（`server/`）负责存储和 LLM 调用
+## 从划词到复习
 
-## 快速开始
+试着选中下面这句话里的 **drift apart**，点击「翻译」查看译文，再点击「保存」。如果只想查一个单词，把鼠标停在单词上即可，悬浮翻译可在「设置」中开关。
 
-### 前置安装
+> Otters are less likely to **drift apart** when they hold paws.
 
-| 平台 | 依赖 | 最低版本 | 备注 |
-|------|------|---------|------|
-| Linux / macOS | Python | 3.11+ | `python3 --version` |
-| Linux / macOS | Node.js | 20+ | `node --version` |
-| Windows | Python | 3.11+ | 需从 [python.org](https://www.python.org/downloads/) 安装，**不要用** Microsoft Store 版本；安装时勾选 "Add Python to PATH" |
-| Windows | Node.js | 20+ | 从 [nodejs.org](https://nodejs.org/) 安装 |
+点击工具栏上的 Otter 图标，打开「我的词汇」。
 
-验证安装：
+- **补充释义**　使用浏览器内置翻译时，先翻译再保存，译文会随原句和来源一起收藏。也可以直接收藏，之后点击「＋ 添加释义」或铅笔图标编辑。
+- **找回原句**　试着搜索 `paws`，就能找到包含它的词条。也可以按单词、释义或来源搜索，点击喇叭听发音。词卡使用随插件打包的 [CMUdict](https://github.com/cmusphinx/cmudict) 显示美式音标，已有词条也可离线查音标。未收录的词只提供朗读。
+- **回到原文**　点击卡片底部的来源链接，Otter 会打开网页并尝试定位、高亮原来的短语。
 
-```bash
-python --version    # Linux/macOS 用 python3 --version
-node --version
-npm --version
+<p align="center">
+  <img src="docs/screenshots/vocabulary.png" width="390" alt="我的词汇中，drift apart 和 kelp 都带有释义、原句、发音按钮和来源链接">
+  <img src="docs/screenshots/settings.png" width="390" alt="设置页选中浏览器内置翻译，悬浮翻译已开启，下方是数据与备份入口">
+</p>
+
+## 模型直连与改写
+
+需要解释一句话里的具体含义，或想比较几种英文写法时，可以选用模型直连。
+
+1. 打开 **设置 → 模型直连**，选择 OpenAI、DeepSeek 或兼容 OpenAI Chat Completions 的自定义服务，填写 API Key，从「模型名称」下拉框选择模型，点击「保存设置」。
+2. **阅读时**，选中短语，点击「解释」。解释成功后，Otter 默认将选词、释义、原句和来源加入「我的词汇」，按钮会显示「已保存」。命中本地缓存也会收藏。
+3. **写作时**，在支持的网页输入框里写下英文，点击右下角的 **✦**。比较「专业」「地道」「日常」「科技推文」四种建议，点击「替换原文」应用选中的版本。关闭面板会保留原文。
+
+<table>
+  <tr><th>在插件里配置模型</th><th>划词解释和输入框改写</th></tr>
+  <tr>
+    <td valign="top"><a href="docs/screenshots/model.png"><img src="docs/screenshots/model.png" width="390" alt="模型直连设置中的服务商、API Key 输入框、模型下拉框和刷新列表按钮"></a></td>
+    <td valign="top">
+      <a href="docs/screenshots/explain.png"><img src="docs/screenshots/explain.png" width="502" alt="点击解释后，billows 显示本地缓存和已保存"></a><br>
+      <a href="docs/screenshots/writing.png"><img src="docs/screenshots/writing.png" width="502" alt="英文输入框右下角的紫色星形改写按钮"></a><br>
+      <a href="docs/screenshots/rewrite.png"><img src="docs/screenshots/rewrite.png" width="502" alt="AI 改写面板显示原文和四种写法，每种写法都可以替换原文"></a>
+    </td>
+  </tr>
+</table>
+
+OpenAI 和 DeepSeek 提供常用模型选项。填好密钥后，点击「刷新列表」可查看服务商为该密钥返回的模型。刷新会保留当前选择，使用前请确认模型支持 Chat Completions。自定义服务不支持列出模型时，可点击「手动指定模型 ID」。
+
+截图中的词条、译文和改写结果使用示例数据。自定义服务可填写 `https://example.com/v1` 或完整的 `/chat/completions` 地址，除本机外必须使用 HTTPS。
+
+**自动收藏**　同一网页、同一句里的同一选词只保留一张词卡，手动编辑的释义优先显示。悬浮预览、无痕窗口和失败的请求不会自动收藏。可在「设置 → 模型直连」关闭「解释后自动收藏」，然后点击「保存设置」。
+
+**解释缓存**　词语、原句和模型配置相同时，Otter 会复用本机保存的解释，并显示「本地缓存」。在「设置 → 模型直连 → 解释缓存」中可调整有效期（1–365 天，默认 7 天）和最多保留的条数（1–2000 条，默认 200 条）。点击「保存设置」后，有效期从解释生成时算起，超出上限时优先保留最新的解释。「恢复默认」后也需保存。「清除缓存」立即生效，不影响已收藏的释义。
+
+**隐私与费用**　密钥明文保存在本机扩展设置中。直连会把选词和原句或待改写文本发送给所选服务商。切换到直连时，悬浮翻译默认关闭，开启后停留在单词上也会发起请求，可能产生费用。[查看隐私说明](docs/privacy.md)
+
+## 备份与恢复
+
+词库通过 SQLite WASM + OPFS 保存在当前浏览器配置中。**卸载插件、删除浏览器配置或换电脑前，请先导出词库。** 打开 **设置 → 数据与备份** 即可操作。
+
+| 你想做什么 | 操作 |
+| --- | --- |
+| 立即备份 | 点击「导出 .db」，在下载目录的 `Otter/` 中找到带时间戳的数据库文件。 |
+| 定期备份 | 打开默认关闭的「自动备份」。词库有变化时，每 24 小时最多备份一次，循环保留最近 7 份。 |
+| 把词库带到另一台电脑 | 将 `.db` 文件复制到新电脑，在 Otter 中选择该文件，点击「合并导入」。相同 ID 的词条保留本机版本。 |
+| 恢复到某次备份 | 选择备份文件，选中「替换整个词库」并确认。此操作会覆盖本机词库，建议先导出当前版本。 |
+
+<p align="center">
+  <img src="docs/screenshots/backup.png" width="530" alt="数据与备份页面显示词库大小、导出按钮、自动备份目录、上次备份时间和两种恢复方式">
+</p>
+
+<details>
+<summary>备份时间、文件位置与安全</summary>
+
+- 开启自动备份时、浏览器启动时和运行期间每小时检查一次。每个浏览器配置使用独立的 `Otter/auto-xxxxxxxx/` 目录，依次写入 `otter-1.db` 到 `otter-7.db`，之后从第一份开始覆盖。手动导出不参与轮换。
+- 如果浏览器要求确认下载，请按提示保存。可在备份页核对上次成功时间和文件名。
+- 备份包含词条、释义、原句和来源网址，不含 API Key。文件未加密，建议另存一份到可信设备。请使用 Otter 导出的数据库恢复，导入失败会保留原词库。
+- 当前版本创建空词库，不迁移旧版数据。
+
+</details>
+
+## 从源码构建
+
+准备 Node.js 22.12+ 和 npm，在仓库根目录运行以下命令。
+
+```sh
+npm run install:extension
+npm run build:extension
 ```
 
-> Windows 用户注意：Microsoft Store 提供的 Python 是存根（仅跳转到 Store），功能不完整。请从 python.org 下载官方安装包。
+回到[安装步骤](#快速安装)，加载 `build/extension/`。更新时在同一路径重新构建，再到扩展程序页面点击重新加载。更换路径可能改变扩展 ID，导致浏览器使用另一份存储空间。
 
-### Linux / macOS
+<details>
+<summary>测试、打包和自定义输出目录</summary>
 
-1. 启动后端：
-   - `cd server`
-   - 创建虚拟环境、安装依赖、配置 `.env`
-   - `./run.sh`（默认 **`127.0.0.1:8000`**；启用 **`--reload`**：修改后端代码后 uvicorn 会自动重启进程，无需手动停启）。自定义：`./run.sh --host 127.0.0.1 --port 8000`，或环境变量 `OTTER_HOST` / `OTTER_PORT`。也可在仓库根目录执行 `./server/run.sh`。
-2. 构建扩展（**在仓库根目录**，无需先 `cd extension`）：
-   - **推荐**：`./otter-extension.sh`（见 `./otter-extension.sh help`）
-   - 首次：`./otter-extension.sh install`，再 `./otter-extension.sh build`
-   - **默认产物**：未打包扩展 → **`build/extension/`**；zip → **`build/releases/otter-extension.zip`**
-   - 自定义产物输出目录：`./otter-extension.sh build -o /路径/扩展目录`、`./otter-extension.sh pack -o ~/Downloads`（目录则自动生成 zip 文件名）、或 `pack -o ./out/foo.zip`
-   - 打包前指定构建输出：`./otter-extension.sh pack --dist ./out/ext -o ./out/foo.zip`
-   - 只要未打包目录、不要 zip（例如输出到 VMware 共享盘）：`./otter-extension.sh pack -o /mnt/hgfs/Share --no-zip` → 扩展目录为 **`/mnt/hgfs/Share/otter-extension/`**（也可用 `--dist` 指定完整路径）
-   - 若在 **`extension/`** 内直接 `npm run build`，产物仍为 **`extension/dist/`**（供本地开发）
-3. 在 `chrome://extensions` 开启开发者模式并加载 **`build/extension/`**（若使用上述根目录命令）；若在 `extension/` 内构建则加载 **`extension/dist`**
-4. 在扩展设置中选择 Local 模式并配置 `http://localhost:8000`
+```sh
+npm run test:extension
+npm run lint:extension
+npm run pack:extension
+```
 
-### Windows
+压缩包生成在 `build/releases/otter-extension.zip`。也可在 `extension/` 中运行 `npm ci` 和 `npm run build`，产物位于 `extension/dist/`。
 
-Otter 支持 Windows（Git Bash / PowerShell / WSL）下的构建。**开始前请确认上方「前置安装」中的依赖已就绪。**
+Linux 和 macOS 可运行 `./otter-extension.sh help` 查看参数，例如 `./otter-extension.sh pack -o ~/Downloads` 或 `./otter-extension.sh pack -o /mnt/hgfs/Share --no-zip`。
 
-1. **后端**（PowerShell 或 Git Bash）：
-   - `cd server`
-   - 创建虚拟环境：`python -m venv .venv`
-   - 安装依赖（PowerShell）：`.venv\Scripts\pip install -r requirements.txt`
-   - 安装依赖（Git Bash）：`.venv/Scripts/pip install -r requirements.txt` 或在 `server` 目录执行 `python -m pip install -r requirements.txt`
-   - 启动：`run.bat`（默认 `127.0.0.1:8000`，支持 `--reload`），或手动 `.venv\Scripts\uvicorn main:app --host 127.0.0.1 --port 8000 --reload`
+</details>
 
-2. **构建扩展**（PowerShell 或 Git Bash，**在仓库根目录**）：
-   - 首次安装依赖：`npm run install:extension`
-   - 构建：`npm run build:extension`
-   - 打包：`npm run pack:extension`
-   - 自定义输出：`npm run build:extension -- -o 输出目录`
-   - 若在 `extension/` 内直接 `npm run build`，产物为 **`extension/dist/`**
-
-3. 在 `chrome://extensions` 开启开发者模式并加载 **`build/extension/`**（若使用根目录命令）或 **`extension/dist`**
-4. 在扩展设置中选择 Local 模式并配置 `http://localhost:8000`
-
-> **注意**：Windows 下打包 zip 使用 .NET `System.IO.Compression`（无需额外安装工具）；`npm run` 命令与 Linux/macOS 行为一致。
-
-## 更多文档
-
-- 构建问题排查：`docs/build-troubleshooting.md` / `docs/build-troubleshooting.en.md`
-- 架构：`docs/architecture.en.md` / `docs/architecture.md`
-- 隐私：`docs/privacy.en.md` / `docs/privacy.md`
-- 扩展图标：`docs/design-icons.md`
-
-## 后端配置与升级
-
-从 `server/.env.example` 创建 `server/.env`。进程环境变量优先。修改配置或提示词模板后重启服务。启动脚本默认仅监听本机，局域网部署需显式指定 `OTTER_HOST` 并配置鉴权与 HTTPS。
-
-- **模型**　`LLM_API_KEY` 是手动指定的通用密钥。留空时只选择当前供应商的密钥，例如 `OPENAI_API_KEY`、`ANTHROPIC_API_KEY`、`DEEPSEEK_API_KEY`。兼容网关请设置 `LLM_PROVIDER=openai_compatible`、`LLM_API_KEY`、`LLM_BASE_URL` 和 `LLM_MODEL`。Anthropic 默认模型为 `claude-sonnet-4-6`，可用 `LLM_MODEL` 覆盖。
-- **调用限制**　解释和改写共用每个进程、每个身份每分钟 60 次的额度（`OTTER_AI_RPM`）。无鉴权时共享一份额度。模型调用总超时默认 12 秒（`OTTER_AI_TIMEOUT`），扩展等待 15 秒。改写或解释的正文最多 5000 个字符。
-- **单用户**　默认不开启鉴权。设置 `OTTER_EXTENSION_KEY` 后，在扩展的自托管 Local 模式填写相同的扩展密钥。不要填写模型提供商的密钥。
-- **多用户**　改用 `OTTER_USER_KEYS`，值为 JSON 对象，格式为 `{"用户名":"该用户独立的随机密钥"}`。请替换占位内容，勿与单用户密钥同时启用。所有业务接口校验 `Extension-Key`，健康检查仍公开。Hosted 模式不发送本地密钥。多用户隔离只适用于服务端，同一浏览器配置的 IndexedDB 不区分账号。已有无归属词条不会自动归属给任一用户。
-- **词汇同步**　先升级服务端再重新加载扩展。服务端保留客户端 UUID，重复创建不会覆盖已编辑的释义。旧版本各自生成的 ID 无法可靠自动配对，编辑时可能补建一条记录。扩展以本地存储为准，同步失败会对网络或服务端临时错误重试一次，不保证浏览器重启后自动补传。
-- **分页**　`GET /api/v1/words?limit=100&offset=0` 仍返回数组，默认 100 条，最多 500 条。按收藏时间和 ID 降序排列。连续翻页时，将响应头 `X-Next-Cursor` 的值作为下一次请求的 `cursor` 参数，例如 `GET /api/v1/words?limit=100&cursor=<上一页游标>`。末页没有该响应头。游标只对当前用户有效，不能与非零 `offset` 同用。
-- **错误排查**　业务接口响应头包含 `X-Request-ID`。失败时用响应体中的 `request_id` 在服务端日志定位请求。`code` 标识错误类型，`detail` 供界面显示。请求模型不接受未声明的字段，校验失败返回 422，不计入 AI 请求额度。429 的 `rate_limit` 表示本地限流，`provider_rate_limit` 表示模型供应商限流。
-- **模板**　服务启动时预读两个模板。`PROMPT_VERSION_REWRITE` 与 `PROMPT_VERSION_EXPLAIN` 分别指定 `server/prompts/` 内文件的名称，不含 `.txt`。自定义模板需保留对应默认模板的占位符。模板缺失或占位符错误时，对应 AI 接口返回 503，词汇功能仍可用。
-
-运行 `cd server && .venv/bin/python -m pytest tests -q` 使用隔离的内存数据库和本地模拟模型服务。
+[架构](docs/architecture.md) · [数据模型](docs/data-model.md) · [构建排查](docs/build-troubleshooting.md) · [扩展图标](docs/design-icons.md)

@@ -1,26 +1,14 @@
-# Architecture
+# Extension architecture
 
-English | [中文版](architecture.md)
+[中文版](architecture.md)
 
-Otter is extension-first: the Chrome extension is the only user-facing UI, and FastAPI backend is accessed via a backend client abstraction.
+- Content scripts provide selection, hover and rewrite controls. The browser Translator API runs in the document so that a click can activate the first language pack download.
+- The popup displays vocabulary, preferences and diagnostics. Backup management opens in an extension tab so that a file picker does not dismiss the UI.
+- The Manifest V3 service worker checks message origins, routes model and database requests, monitors downloads and manages alarms. Content scripts receive only the translation mode and hover preference.
+- An on-demand offscreen document owns download Blob URLs and a dedicated worker. That worker runs the bundled SQLite WASM engine using the OPFS `opfs-sahpool` VFS and serializes SQL on one connection.
 
-## Layers
+## Backup flow
 
-- Content scripts: selection menu, hover explain, rewrite UI, adapters
-- Service worker: network boundary, config-aware backend client routing
-- Backend: SQLite persistence + PromptLoader + LLM calls
+Writes update a revision token in the same transaction. Automatic backup compares that token with the last successfully downloaded snapshot. Changes during a download remain eligible for the next backup.
 
-## API and compatibility
-
-- All APIs are under `/api/v1/`
-- `GET /health` provides compatibility signal
-- Extension sends `Client-API-Version`
-
-## Backend modes
-
-- Local: `http://localhost:8000` with optional `Extension-Key`
-- Hosted: user-defined compatible API endpoint
-
-## CORS
-
-Use `CORS_ORIGINS` and `CORS_ALLOW_ORIGIN_REGEX` carefully, and treat them as browser-origin controls only (not full security controls).
+The backup tab passes a temporary file Blob URL to the offscreen document. A read-only in-memory connection checks the application ID, version, schema and integrity. Bound statements copy only known columns in one transaction. Replacement verifies the live revision again to avoid overwriting changes after confirmation.

@@ -1,0 +1,66 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { STORAGE_KEYS } from '../constants'
+import { contentPreferences, loadAppConfig, saveAppConfig } from './appConfig'
+
+function storage(initial: Record<string, unknown> = {}) {
+  const local = {
+    get: async () => initial,
+    setAccessLevel: vi.fn(),
+    set: vi.fn(async (items) => Object.assign(initial, items)),
+  }
+  vi.stubGlobal('chrome', { storage: { local } })
+  return local
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+it('defaults to on-device translation with hover enabled', async () => {
+  storage()
+  expect(contentPreferences(await loadAppConfig())).toEqual({
+    translationMode: 'browser', hoverTranslateEnabled: true,
+  })
+})
+
+it('restricts local storage before saving keys and exposes only two preferences to tabs', async () => {
+  const local = storage()
+  const cfg = await loadAppConfig()
+  cfg.direct.apiKey = 'model-secret'
+  cfg.translationMode = 'direct'
+  cfg.hoverTranslateEnabled = false
+  await saveAppConfig(cfg)
+  expect(local.setAccessLevel).toHaveBeenCalledWith({ accessLevel: 'TRUSTED_CONTEXTS' })
+  expect(local.setAccessLevel).toHaveBeenCalledBefore(local.set)
+  expect(await loadAppConfig()).toEqual(cfg)
+  expect(contentPreferences(cfg)).toEqual({ translationMode: 'direct', hoverTranslateEnabled: false })
+})
+
+it('persists cache settings locally without exposing them to tabs', async () => {
+  storage()
+  const cfg = await loadAppConfig()
+  expect(cfg.cache).toEqual({ days: 7, limit: 200 })
+  cfg.cache = { days: 365, limit: 2000 }
+  await saveAppConfig(cfg)
+  expect((await loadAppConfig()).cache).toEqual(cfg.cache)
+  expect(contentPreferences(cfg)).not.toHaveProperty('cache')
+})
+
+it('rejects invalid settings before writing and falls back per field when reading', async () => {
+  const local = storage({ [STORAGE_KEYS.cache]: { days: -2, limit: 25 } })
+  const cfg = await loadAppConfig()
+  expect(cfg.cache).toEqual({ days: 7, limit: 25 })
+  for (const days of [NaN, 0, 1.5, 366]) {
+    await expect(saveAppConfig({ ...cfg, cache: { days, limit: 1 } })).rejects.toThrow('有效期')
+  }
+  for (const limit of [NaN, 0, 2.5, 2001]) {
+    await expect(saveAppConfig({ ...cfg, cache: { days: 1, limit } })).rejects.toThrow('条数')
+  }
+  expect(local.set).not.toHaveBeenCalled()
+})
+
+it('enables automatic saves for existing settings and remembers an opt-out', async () => {
+  storage({ [STORAGE_KEYS.translationMode]: 'direct' })
+  const cfg = await loadAppConfig()
+  expect(cfg.autoSaveOnExplain).toBe(true)
+  await saveAppConfig({ ...cfg, autoSaveOnExplain: false })
+  expect((await loadAppConfig()).autoSaveOnExplain).toBe(false)
+})

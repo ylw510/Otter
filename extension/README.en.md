@@ -1,30 +1,9 @@
-# Otter — Chrome extension
+# Otter · Chrome extension
 
-[中文](README.zh.md)
+[中文](README.md) · [Installation and usage](../README.en.md)
 
-This directory contains the only end-user UI for Otter.
+Run `npm ci` in this directory to install dependencies. Use `npm run dev` for development or `npm run build` for a production build. Load the generated `dist/` folder in Chrome.
 
-## Development
+See the [root build and packaging instructions](../README.en.md#build-from-source) and the [icon generation guide](../docs/design-icons.md).
 
-- `npm install`
-- `npm run dev`
-
-Load `extension/dist` in `chrome://extensions` (Developer mode -> Load unpacked).
-
-## Build
-
-Inside **`extension/`**:
-
-- `npm ci` (or `npm install`)
-- `npm run build`
-- Output: `dist/` (i.e. `extension/dist/` from the repo root)
-
-From the **repository root**, use **`./otter-extension.sh`** (defaults: unpacked **`build/extension/`**, zip **`build/releases/`**; flags `-o`, `pack --dist`; run `./otter-extension.sh help`).
-
-Equivalent npm: `npm run install:extension`, `npm run build:extension`, `npm run pack:extension`.
-
-## Icons
-
-Vector source `icons/otter-mascot.svg`; run `npm run icons` to regenerate PNGs. See **`docs/design-icons.md`** at the repo root.
-
-Advanced (VMware/shared path): run `npm run build:shared` / `pack:shared` inside **`extension/`** with env vars — see `scripts/shared-artifacts.mjs`.
+To build into a shared directory, set `EXTENSION_SHARED_ROOT` and run `npm run build:shared` or `npm run pack:shared`. The default shared directory is `/mnt/hgfs/Share`.

@@ -1,15 +1,12 @@
-# 数据模型（服务端）
+# 词库格式
 
 [English](data-model.en.md)
 
-默认使用 SQLite（`DATABASE_URL`），SQLAlchemy 模型位于 `server/app/models/`。
+扩展使用 SQLite WASM 和 OPFS。数据库逻辑路径为 `/otter.db`。请通过「数据与备份」获得标准的单文件 SQLite 快照。OPFS 内部的文件由 SQLite 管理，不能直接当作备份。
 
-## 主要数据表
+表结构和校验逻辑见 [words.ts](../extension/src/db/words.ts)。文件的 `application_id` 为 `0x4f545452`（OTTR），`user_version` 为 1。
 
-- `words`：词条、上下文、释义、翻译、来源信息和创建时间
+- `words` 存储 UUID、词条、原句、释义、解释、来源 URL、站点、标题及毫秒时间戳。索引按 `created_at` 和 `id` 降序排列。
+- `meta` 记录当前词库版本标记。每次成功修改都会更新该标记。
 
-旧数据库里的历史表和复习字段保留。新数据库只创建 `words` 表。分页按用户、收藏时间和 ID 使用联合索引。新词条的上下文与原句相同时只存原句，接口返回时会用原句补齐上下文。
-
-## 扩展侧存储
-
-词条保存在扩展 **IndexedDB**（`otter` 数据库，`words` 表），由 Service Worker 统一读写。`chrome.storage.local` 仅用于应用配置。
+设置、模型密钥和自动备份进度保存在 `chrome.storage.local` 中，不进入数据库。

@@ -1,20 +1,29 @@
-/** 获取所选文字所在句子的近似上下文 */
-export function getContextSentence(selectedText: string): string {
+/** 用选区的位置取原句，避免同一段里重复出现的单词共用第一个句子。 */
+export function getContextSentence(selectedText: string, source?: Range): string {
   const selection = window.getSelection()
-  if (!selection?.rangeCount) return ''
-
-  const range = selection.getRangeAt(0)
+  const range = source ?? (selection?.rangeCount ? selection.getRangeAt(0) : undefined)
+  if (!range) return ''
   const container = range.commonAncestorContainer
-  const parentEl =
-    container.nodeType === Node.TEXT_NODE
-      ? container.parentElement
-      : (container as Element)
+  const parent = container.nodeType === Node.TEXT_NODE ? container.parentElement : container
+  if (!parent) return ''
 
-  const fullText = parentEl?.textContent ?? ''
-  const sentenceRegex = /[^.!?]*[.!?]/g
-  const sentences = fullText.match(sentenceRegex) ?? []
-  const contextSentence = sentences.find((s) => s.includes(selectedText))
-  return contextSentence?.trim() ?? fullText.slice(0, 200)
+  const text = parent.textContent ?? ''
+  const before = range.cloneRange()
+  before.selectNodeContents(parent)
+  before.setEnd(range.startContainer, range.startOffset)
+  const offset = before.toString().length
+  const start = text.indexOf(selectedText, offset)
+  if (start < 0) return selectedText
+  const end = start + selectedText.length
+  const stops = '.!?。！？'
+  let left = start
+  let right = end
+  while (left > 0 && !stops.includes(text[left - 1])) left--
+  while (right < text.length && !stops.includes(text[right])) right++
+  if (right < text.length) right++
+  // Avoid sending whole paragraphs from pages without sentence punctuation.
+  if (right - left > 5000) return text.slice(Math.max(left, start - 150), Math.min(right, end + 150)).trim()
+  return text.slice(left, right).trim()
 }
 
 /** 用于展示的站点标签（X / GitHub / hostname） */

@@ -1,35 +1,11 @@
-# Otter — Design (English)
+# Otter design
 
-English | [中文版](design.md)
+[中文版](design.md)
 
-## Positioning
+Otter keeps vocabulary, reading and writing in one browser extension. Users can opt into direct model access for contextual explanations and multi-style rewrites.
 
-Browser-native English copilot focused on real-world reading/writing loops, not isolated vocabulary drilling.
+1. **Local by default.** Translate English into Chinese on device. The user chooses when to enable remote model calls.
+2. **Portable vocabulary.** Store words in SQLite WASM on OPFS. Support standard SQLite exports, imports and scheduled backups. Keep model keys separate.
+3. **Controlled recovery.** Merge by default. Confirm full replacement. Preserve live data on validation or write failure.
 
-## System shape
-
-- Chrome extension as product UI
-- FastAPI backend for AI orchestration and persistence
-- API contract centered on `/api/v1`
-- Prompt engineering via versioned files in `server/prompts/`
-
-## Core UX
-
-- Selection menu: save / explain / rewrite
-- Writing assistant button on editable surfaces
-- Hover explain with debounce for cost control
-- Popup for saved words and settings
-
-## Engineering priorities
-
-- Isolate injected styles (Shadow DOM)
-- Handle SPA DOM churn (MutationObserver)
-- Protect keys by keeping provider secrets on backend
-- Keep extension/backend contracts versioned and observable
-
-## MVP progression
-
-1. Save flow + popup list
-2. Rewrite flow
-3. Hover explain + persistence
-4. Polish the word list
+See [architecture](docs/architecture.en.md), [database format](docs/data-model.en.md) and [privacy](docs/privacy.en.md).

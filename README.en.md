@@ -1,59 +1,118 @@
-# Otter — AI Browser Copilot
+# <img src="extension/icons/icon48.png" width="36" alt=""> Otter · English reading and writing in Chrome
 
-English | [中文版](README.md)
+[中文版](README.md) · [Install](#install) · [Reading and review](#from-reading-to-review) · [Model access and rewriting](#model-access-and-rewriting) · [Backups](#backups-and-recovery) · [Build from source](#build-from-source)
 
-Otter is an AI browser copilot that keeps reading and writing in one loop: save selections, explain vocabulary, and rewrite text into natural English directly on the page.
+Select an English phrase, check its meaning in Simplified Chinese and save it with the sentence you found it in. Later, even a single word from that sentence can help you find it again.
 
-## Why this exists
+**Saving words and using Chrome’s built-in translator require no API key or separate server.** Add your own model key for contextual explanations and English rewrites. The extension interface is in Chinese.
 
-Most English tools are isolated apps. Otter is browser-native: the Chrome extension is the only product UI, and the FastAPI backend is a swappable implementation detail.
+![Selecting “drift apart” on a page about sea otters opens the Save and Translate controls and a Chinese translation](docs/screenshots/reading.png)
 
-## Core capabilities
+## Install
 
-- Selection save with source context
-- AI explain with sentence context
-- Chinese/broken-English to native-English rewrite (multi-style)
-- Hover explain with debounce
+1. Unzip `otter-extension.zip` into a folder you plan to keep. If you have the source code, [build the extension](#build-from-source) first.
+2. Open `chrome://extensions` in Chrome and turn on **Developer mode**.
+3. Click **Load unpacked** and select the extension folder containing `manifest.json`. For a source build, choose `build/extension/`.
+4. Pin Otter from Chrome’s Extensions menu and refresh any English pages you already have open.
 
-## Architecture
+Otter requires Chrome 116+. On-device English-to-Chinese translation uses the [Translator API](https://developer.chrome.com/docs/ai/translator-api) in desktop Chrome 138+ on supported devices and pages. Your first click on 翻译 (Translate) may start a language pack download. If translation is unavailable, you can still save words. Otter won’t automatically send your text to a model provider.
 
-- Extension UI only (`extension/`)
-- Backend client abstraction (Local/Hosted)
-- FastAPI backend (`server/`) for persistence + LLM calls
+## From reading to review
 
-## Quick start
+Try the sentence from the screenshot. Select **drift apart**, click 翻译 (Translate), then 保存 (Save). For a single word, you can also hover over it. Toggle 悬浮翻译 (Hover translation) in 设置 (Settings).
 
-1. Start backend:
-   - `cd server`
-   - create venv, install requirements, configure `.env`
-   - `./run.sh` (defaults **`127.0.0.1:8000`**; **`--reload`** makes uvicorn restart when server code changes—no manual restart). Override: `./run.sh --host 127.0.0.1 --port 8000`, or env `OTTER_HOST` / `OTTER_PORT`. From repo root: `./server/run.sh`.
-2. Build extension (**from the repo root**):
-   - **Recommended**: `./otter-extension.sh` (see `./otter-extension.sh help`)
-   - First-time: `./otter-extension.sh install`, then `./otter-extension.sh build`
-   - **Defaults**: unpacked extension → **`build/extension/`**; zip → **`build/releases/otter-extension.zip`**
-   - Custom output: `./otter-extension.sh build -o /path/to/unpacked`, `./otter-extension.sh pack -o ~/Downloads` (directory → zip name inside), or `pack -o ./out/foo.zip`
-   - Pin build dir for pack: `./otter-extension.sh pack --dist ./out/ext -o ./out/foo.zip`
-   - Unpacked only, no zip (e.g. VMware share): `./otter-extension.sh pack -o /mnt/hgfs/Share --no-zip` → **`/mnt/hgfs/Share/otter-extension/`** (or use `--dist` for an explicit path)
-   - Equivalent: `npm run install:extension`, `npm run build:extension`, `npm run pack:extension` (root `package.json`)
-   - If you run `npm run build` **inside `extension/`**, output stays **`extension/dist/`** (local dev workflow)
-3. Load **`build/extension/`** in `chrome://extensions` when using the root scripts; load **`extension/dist`** if you built inside `extension/`.
-4. In extension settings, set Local mode + `http://localhost:8000`.
+> Otters are less likely to **drift apart** when they hold paws.
 
-## More docs
+Click the Otter toolbar icon to open 我的词汇 (My vocabulary).
 
-- Build troubleshooting: `docs/build-troubleshooting.en.md` / `docs/build-troubleshooting.md`
-- Architecture: `docs/architecture.en.md` / `docs/architecture.md`
-- Privacy: `docs/privacy.en.md` / `docs/privacy.md`
-- Extension icons: `docs/design-icons.md`
+- **Add your own meaning.** In browser mode, translate first and then click Save to include the result with the sentence and source. You can also save directly, then click ＋ 添加释义 or the pencil to add or edit your own note.
+- **Find the sentence.** Search for `paws` to bring back the phrase. Search also matches words, meanings and sources. Click the speaker to hear the pronunciation. Cards show offline American IPA from the bundled [CMUdict](https://github.com/cmusphinx/cmudict), including for existing entries. Speech remains available for words outside the dictionary.
+- **Return to the article.** Click the source link at the bottom of a card. Otter opens the page and tries to locate and highlight the phrase.
 
-## Backend settings and upgrades
+<p align="center">
+  <img src="docs/screenshots/vocabulary.png" width="390" alt="Vocabulary cards for drift apart and kelp with meanings, examples, speaker buttons and source links">
+  <img src="docs/screenshots/settings.png" width="390" alt="Settings with on-device translation selected, hover translation enabled and the backup link below">
+</p>
 
-Copy `server/.env.example` to `server/.env`. Process variables take precedence. Restart after changing configuration or templates. Scripts bind to loopback by default. Configure authentication and TLS before allowing other hosts.
+## Model access and rewriting
 
-- An explicit `LLM_API_KEY` takes priority. Otherwise only the selected provider's key is used. Set `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY` for `openai_compatible`. Anthropic defaults to `claude-sonnet-4-6`.
-- Explain and rewrite share a per-process limit of 60 requests per identity per minute (`OTTER_AI_RPM`) and a 12-second model deadline (`OTTER_AI_TIMEOUT`). The extension waits 15 seconds. Input text is limited to 5,000 characters.
-- Authentication is optional for local use. Set `OTTER_EXTENSION_KEY` for a single user or `OTTER_USER_KEYS` to a JSON object mapping names to distinct random keys for multiple users. Configure the corresponding extension key in Local mode. Hosted mode never sends that key. The server scopes records by identity. Unassigned records stay unassigned. Local IndexedDB is shared within a browser profile.
-- Upgrade the backend before refreshing the extension. Old server IDs cannot be matched automatically and an edit may create a new server row. Local saves are authoritative. The extension retries transient failures once while running. The server accepts client UUIDs and preserves edits on replay.
-- `GET /api/v1/words?limit=100&offset=0` returns an array ordered by descending creation time and ID, with up to 500 rows per request. Pass the returned `X-Next-Cursor` as `cursor` on subsequent requests, omitting `offset`. The last page has no cursor header. Cursors are scoped to the authenticated user.
-- Match `X-Request-ID` with the error log. Error bodies include `code`, `detail` and `request_id`. Unexpected body fields return 422 without consuming AI quota. For 429 responses, `rate_limit` indicates the local limit and `provider_rate_limit` the upstream limit.
-- Templates are validated and cached on startup. Custom templates must keep the corresponding default placeholders. A missing or invalid template returns 503 for the affected AI endpoint. Word storage remains available.
+Use a model when you need an explanation tailored to a sentence or want to compare several ways to phrase an idea.
+
+1. Open **设置 → 模型直连** (Settings → Direct model access). Select OpenAI, DeepSeek or a custom OpenAI Chat Completions-compatible provider. Enter your API key, choose a model from the 模型名称 dropdown, then click 保存设置 (Save settings).
+2. **While reading**, select a phrase and click 解释 (Explain). By default, Otter saves the selection, explanation, sentence and source to your vocabulary when the explanation succeeds, including cache hits. Look for 已保存 (Saved).
+3. **While writing**, enter English text in a supported field and click **✦** in the lower-right corner. Compare professional, idiomatic, casual and tech-post versions. Click 替换原文 (Replace original) to apply a suggestion, or close the panel to keep your draft.
+
+<table>
+  <tr><th>Configure the model</th><th>Explain selections and rewrite text</th></tr>
+  <tr>
+    <td valign="top"><a href="docs/screenshots/model.png"><img src="docs/screenshots/model.png" width="390" alt="Provider, API key, model dropdown and Refresh list button in direct mode"></a></td>
+    <td valign="top">
+      <a href="docs/screenshots/explain.png"><img src="docs/screenshots/explain.png" width="502" alt="Cached explanation for billows with a Saved indicator"></a><br>
+      <a href="docs/screenshots/writing.png"><img src="docs/screenshots/writing.png" width="502" alt="Purple sparkle button in the lower-right corner of a text box"></a><br>
+      <a href="docs/screenshots/rewrite.png"><img src="docs/screenshots/rewrite.png" width="502" alt="The original draft and four alternative versions, each with a Replace original button"></a>
+    </td>
+  </tr>
+</table>
+
+OpenAI and DeepSeek include preset choices. After entering your key, click 刷新列表 (Refresh list) to request models for that key. Refreshing keeps your current selection. Check that the model supports Chat Completions. If a custom provider cannot list models, use 手动指定模型 ID (Enter model ID manually).
+
+The screenshots use sample entries, translations and rewrites. For a custom endpoint, enter a base URL such as `https://example.com/v1` or the full `/chat/completions` URL. HTTPS is required outside loopback addresses.
+
+**Automatic saves.** Repeating the same selection in the same sentence on the same page reuses one card. Your edits take precedence. Hover previews, private windows and failed requests skip automatic saving. To opt out, turn off 解释后自动收藏 under 设置 → 模型直连 and click 保存设置.
+
+**Explanation cache.** Otter shows 本地缓存 (Local cache) when it reuses an explanation for the same selection, sentence and model settings. Under 设置 → 模型直连 → 解释缓存, set the lifetime (1–365 days, default 7) and capacity (1–2,000 entries, default 200). Click 保存设置 (Save settings) to apply changes, including 恢复默认 (Restore defaults). Age is measured from creation. Otter keeps the newest explanations when the limit drops. 清除缓存 (Clear cache) takes effect immediately and leaves saved vocabulary intact.
+
+**Privacy and costs.** The key is stored unencrypted in the extension’s local settings. Direct mode sends the selection and its sentence or the draft to the provider you choose. Switching to direct mode turns hover translation off. Enabling it can trigger billable requests as you move over words. [Read the privacy guide](docs/privacy.en.md).
+
+## Backups and recovery
+
+Otter stores vocabulary in SQLite WASM on the current browser profile’s private file system (OPFS). **Export your vocabulary before uninstalling Otter, deleting your profile or moving to another computer.** Open **设置 → 数据与备份** (Settings → Data and backups).
+
+| Goal | Steps |
+| --- | --- |
+| Back up now | Click 导出 .db (Export). Find the timestamped file under `Otter/` in your downloads folder. |
+| Schedule backups | Enable 自动备份 (off by default). When vocabulary changes, Otter backs it up at most once every 24 hours and keeps the latest seven automatic copies. |
+| Move to another computer | Copy the `.db` file to the new device, select it in Otter and click 合并导入 (Merge). Local entries win when IDs match. |
+| Restore a snapshot | Select the file, choose 替换整个词库 (Replace entire vocabulary) and confirm. Export your current vocabulary first if you want to keep it. |
+
+<p align="center">
+  <img src="docs/screenshots/backup.png" width="530" alt="Data and backups shows the export button, automatic backup folder, last backup time and restore options">
+</p>
+
+<details>
+<summary>Backup timing, file locations and safety</summary>
+
+- Otter checks for changes when you enable automatic backups, at browser startup and hourly while Chrome is running. Each profile rotates through `otter-1.db` to `otter-7.db` under its own `Otter/auto-xxxxxxxx/` folder. Manual exports are separate.
+- Confirm the download if prompted. The backup page shows the latest successful backup time and filename.
+- Files include words, meanings, sentences and source URLs. They are unencrypted and exclude your API key. Keep a copy on another trusted device. Restore only databases exported by Otter. Failed imports leave your current vocabulary intact.
+- This version starts with an empty database and does not migrate older entries.
+
+</details>
+
+## Build from source
+
+Use Node.js 22.12+ and npm. From the repository root, run the following commands.
+
+```sh
+npm run install:extension
+npm run build:extension
+```
+
+Follow the [installation steps](#install) using `build/extension/`. To update, rebuild in the same directory and reload Otter in Chrome’s extension manager. Changing the unpacked path can change the extension ID and storage location.
+
+<details>
+<summary>Testing, packaging and custom output paths</summary>
+
+```sh
+npm run test:extension
+npm run lint:extension
+npm run pack:extension
+```
+
+The ZIP is written to `build/releases/otter-extension.zip`. Alternatively, run `npm ci` and `npm run build` inside `extension/` to build into `extension/dist/`.
+
+On Linux and macOS, run `./otter-extension.sh help` for options such as `./otter-extension.sh pack -o ~/Downloads` or `./otter-extension.sh pack -o /mnt/hgfs/Share --no-zip`.
+
+</details>
+
+[Architecture](docs/architecture.en.md) · [Data model](docs/data-model.en.md) · [Build troubleshooting](docs/build-troubleshooting.en.md) · [Icons](docs/design-icons.md)

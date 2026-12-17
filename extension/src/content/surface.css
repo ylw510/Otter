@@ -27,6 +27,8 @@ button:hover { background: #eeedff; color: var(--accent); }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 button:disabled { opacity: .65; cursor: wait; }
 button.primary { background: var(--accent); color: white; }
+button.primary:disabled { cursor: default; }
+.save-error { color: #b42343; margin-top: 6px; }
 button.primary:hover { background: #4035ae; }
 .surface {
   background: white;

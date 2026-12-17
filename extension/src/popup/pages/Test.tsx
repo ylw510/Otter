@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { loadAppConfig, type AppConfig } from '../../config/appConfig'
-import { API_PREFIX, CLIENT_API_VERSION } from '../../api/version'
-import { DEFAULT_LOCAL_API_BASE } from '../../constants'
+import { providers } from '../../config/direct'
 
 export function Test() {
   const manifest = chrome.runtime.getManifest()
@@ -20,11 +19,16 @@ export function Test() {
   const details = [
     ['扩展版本', manifest.version],
     ['扩展 ID', chrome.runtime.id],
-    ['客户端 API 版本', CLIENT_API_VERSION],
-    ['API 前缀', API_PREFIX],
-    ['后端模式', cfg.backendMode],
-    ['API 地址', cfg.apiBaseUrl || DEFAULT_LOCAL_API_BASE],
-    ['扩展密钥', cfg.localApiKey ? '已设置' : '未设置'],
+    ['翻译方式', { browser: '浏览器内置', direct: '模型直连' }[cfg.translationMode]],
+    ...(cfg.translationMode === 'direct' ? [
+      ['模型服务商', providers[cfg.direct.provider].label],
+      ['模型名称', cfg.direct.model],
+      ['API Key', cfg.direct.apiKey ? '已设置' : '未设置'],
+    ] : [
+      ['内置翻译接口', 'Translator' in window ? '支持' : '不可用'],
+      ['翻译方向', '英文 → 简体中文'],
+    ]),
+    ['词汇存储', 'SQLite · OPFS'],
     ['悬浮翻译', cfg.hoverTranslateEnabled ? '已开启' : '已关闭'],
   ]
 

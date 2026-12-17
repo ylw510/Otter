@@ -1,6 +1,7 @@
 import { getActiveAdapter } from '../adapters'
 import { APP_NAME, prefixedDomId } from '../brand'
 import { getInputText } from '../utils/dom'
+import { preferences } from './translation'
 import { openRewritePanel } from './rewritePanel'
 
 const SELECTORS = 'textarea, [contenteditable="true"], input[type="text"]'
@@ -11,15 +12,7 @@ function collectInputs(): HTMLElement[] {
   const generic = Array.from(
     document.querySelectorAll<HTMLElement>(SELECTORS),
   )
-  const seen = new Set<HTMLElement>()
-  const out: HTMLElement[] = []
-  for (const el of [...fromAdapter, ...generic]) {
-    if (!seen.has(el)) {
-      seen.add(el)
-      out.push(el)
-    }
-  }
-  return out
+  return [...new Set([...fromAdapter, ...generic])]
 }
 
 export function initWritingButtons() {
@@ -81,6 +74,7 @@ function attachButton(input: HTMLElement) {
   }
 
   input.addEventListener('focus', () => {
+    if (preferences.translationMode === 'browser') return
     reposition()
     btn.style.visibility = 'visible'
     btn.style.opacity = '1'
@@ -102,7 +96,8 @@ function attachButton(input: HTMLElement) {
     e.preventDefault()
   })
 
-  btn.addEventListener('click', () => {
+  btn.addEventListener('click', (event) => {
+    if (!event.isTrusted) return
     const t = getInputText(input).trim()
     if (!t) return
     openRewritePanel(t, input)

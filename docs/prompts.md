@@ -1,21 +1,10 @@
-# Prompt 说明
+# 模型提示词
 
 [English](prompts.en.md)
 
-Prompt 采用版本化文本文件，放在 `server/prompts/`（如 `rewrite_v1.txt`、`explain_v1.txt`），不在 Python 源码中硬编码长文本。
+[directClient.ts](../extension/src/background/directClient.ts) 定义模型直连的系统提示词。用户内容以独立的 JSON 消息传入。
 
-## Prompt 角色
+- 解释请求包含词条和原句，返回简洁的中文释义与英文例句。
+- 改写请求包含正文，系统提示词列出需要的风格。响应须为按风格名索引的 JSON 字符串映射，扩展在展示前验证每个字段。
 
-- `rewrite_v1`：将中文/不自然英文改写成地道英文，输出多风格 JSON
-- `explain_v1`：面向中文技术用户的词汇解释
-
-## 输入输出约定
-
-- Rewrite：输入文本 + 风格列表，输出按风格键组织的 JSON
-- Explain：输入词条 + 可选上下文句子，输出简洁纯文本解释
-
-## 版本管理
-
-- 使用 `PROMPT_VERSION_REWRITE` 与 `PROMPT_VERSION_EXPLAIN`
-- 通过 `PromptLoader` 渲染
-- 输出结构变化时应提升 prompt 版本
+浏览器内置翻译不使用这些提示词。

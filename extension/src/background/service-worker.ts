@@ -1,77 +1,69 @@
-import { createBackendClient } from '../backend'
-import { loadAppConfig } from '../config/appConfig'
-import { syncWord } from './optionalServerSync'
-import {
-  createWord,
-  listWords,
-  updateWordTranslation,
-} from '../repository/wordRepository'
+import { cachedExplanation, trimExplanationCache } from './explanationCache'
+import { handleTranslation } from './translation'
+import { contentPreferences, loadAppConfig } from '../config/appConfig'
 import { notifyWordsChanged } from './wordsChanged'
-import type {
-  ExplainRequest,
-  Message,
-  RewriteRequest,
-  SaveWordRequest,
-  UpdateWordRequest,
-} from '../types'
+import type { Message, SaveWordRequest, UpdateWordRequest } from '../types'
+import type { BackupCommand } from '../db/backup'
+import { handleBackup, registerBackups } from './backup'
+import { database, saveVocabulary } from './database'
+import { STORAGE_KEYS } from '../constants'
 
-/** Avoid hung fetch when the backend is down so popup never spins forever. */
-const API_TIMEOUT_MS = 15_000
+void chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
+registerBackups()
 
-function fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
-  // Keep the deadline active while the backend client consumes the response body.
-  return fetch(url, { ...init, signal: AbortSignal.timeout(API_TIMEOUT_MS) })
-}
+chrome.storage.onChanged.addListener(async (changes, area) => {
+  if (area !== 'local' || !Object.values(STORAGE_KEYS).some(key => key in changes)) return
+  if (STORAGE_KEYS.cache in changes) void trimExplanationCache()
+  const payload = contentPreferences(await loadAppConfig())
+  for (const tab of await chrome.tabs.query({})) {
+    if (tab.id == null) continue
+    void chrome.tabs.sendMessage(tab.id, { type: 'PREFERENCES_CHANGED', payload })
+      .catch(() => { /* restricted page or no content script */ })
+  }
+})
 
-async function handleMessage(message: Message): Promise<unknown> {
-  const cfg = await loadAppConfig()
-  const client = createBackendClient(cfg, fetchWithTimeout)
-
+async function handleMessage(message: Message | BackupCommand, sender: chrome.runtime.MessageSender) {
+  const extensionPage = sender.url?.split('#')[0] === chrome.runtime.getURL('src/popup/index.html')
   switch (message.type) {
-    case 'REWRITE_TEXT': {
-      const payload = message.payload as RewriteRequest
-      return client.rewrite(payload)
-    }
-    case 'EXPLAIN_TEXT': {
-      const payload = message.payload as ExplainRequest
-      return client.explain(payload)
-    }
+    case 'GET_PREFERENCES':
+      return contentPreferences(await loadAppConfig())
+    case 'REWRITE_TEXT':
+    case 'EXPLAIN_TEXT':
+      return handleTranslation(await loadAppConfig(), message, sender.tab?.incognito)
     case 'SAVE_WORD': {
       const payload = message.payload as SaveWordRequest
-      const word = await createWord(payload)
-      notifyWordsChanged()
-      void syncWord(cfg, word, 'create')
-      return word
+      if (!payload.explanation && !sender.tab?.incognito) {
+        const config = await loadAppConfig().catch(() => undefined)
+        if (config?.translationMode === 'direct') {
+          payload.explanation = await cachedExplanation(config.direct, {
+            text: payload.word, sentence: payload.sentence,
+          }).catch(() => undefined)
+        }
+      }
+      return saveVocabulary(payload)
     }
     case 'UPDATE_WORD': {
-      const payload = message.payload as UpdateWordRequest
-      const word = await updateWordTranslation(payload.id, payload.translation)
+      if (!extensionPage) throw new Error('仅允许在扩展内编辑词汇')
+      const word = await database({ type: 'UPDATE_WORD', payload: message.payload as UpdateWordRequest })
       notifyWordsChanged()
-      void syncWord(cfg, word, 'edit')
       return word
     }
     case 'GET_WORDS':
-      return listWords()
-    default:
-      return { error: 'Unknown message type' }
+      if (!extensionPage) throw new Error('仅允许在扩展内查看词库')
+      return database({ type: 'GET_WORDS' })
+    case 'SET_AUTO_BACKUP':
+    case 'BACKUP_INFO':
+    case 'EXPORT_DB':
+    case 'IMPORT_DB':
+      if (!extensionPage) throw new Error('仅允许在扩展内管理备份')
+      return handleBackup(message)
   }
 }
 
-chrome.runtime.onMessage.addListener(
-  (message: Message, _s, sendResponse) => {
-    if (
-      message &&
-      typeof message === 'object' &&
-      'type' in message &&
-      (message as { type: string }).type === 'WORDS_CHANGED'
-    ) {
-      return false
-    }
-    void handleMessage(message)
-      .then(sendResponse)
-      .catch((e: unknown) => {
-        sendResponse({ error: e instanceof Error ? e.message : String(e) })
-      })
-    return true
-  },
-)
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (!message || message.target || message.type === 'WORDS_CHANGED') return false
+  void handleMessage(message, sender)
+    .then(result => respond(result ?? null))
+    .catch(error => respond({ error: error instanceof Error ? error.message : '操作失败' }))
+  return true
+})

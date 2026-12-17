@@ -10,12 +10,17 @@ export function WordList() {
   const [words, setWords] = useState<Word[]>([])
   const [loading, setLoading] = useState(true)
 
+  const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [oldestFirst, setOldestFirst] = useState(false)
 
   const reload = useCallback(async () => {
-    const list = await getWords()
-    setWords(list)
+    try {
+      setWords(await getWords())
+      setError('')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '读取词库失败')
+    }
   }, [])
 
   useEffect(() => {
@@ -24,8 +29,8 @@ export function WordList() {
       .then((list) => {
         if (!cancelled) setWords(list)
       })
-      .catch(() => {
-        if (!cancelled) setWords([])
+      .catch((e: unknown) => {
+        if (!cancelled) setError(e instanceof Error ? e.message : '读取词库失败')
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -53,6 +58,13 @@ export function WordList() {
     return <p role="status" className="py-16 text-center text-otter-muted">正在读取词汇…</p>
   }
 
+  if (error) return (
+    <section className="space-y-3 p-4 text-center">
+      <p role="alert" className="text-otter-danger">{error}</p>
+      <button type="button" className="primary" onClick={reload}>重新读取</button>
+    </section>
+  )
+
   if (!words.length) {
     return (
       <section className="flex flex-col items-center px-5 pt-8 pb-10 text-center">
@@ -63,7 +75,7 @@ export function WordList() {
           <strong className="mx-1 inline-flex items-center gap-1 align-middle text-otter-accent">
             <Icon name="bookmark" size={15} /> 保存
           </strong>
-          <br />就能在这里查看释义和原句。
+          <br />模型直连默认在解释成功后自动收藏。
         </p>
       </section>
     )

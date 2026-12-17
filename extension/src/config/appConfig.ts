@@ -1,72 +1,45 @@
-import {
-  DEFAULT_LOCAL_API_BASE,
-  LEGACY_SERVER_URL_KEY,
-  STORAGE_KEYS,
-} from '../constants'
-import type { BackendMode } from '../types'
+import { STORAGE_KEYS as keys } from '../constants'
+import { readCacheSettings, validateCacheSettings, type CacheSettings } from './cache'
+import type { ContentPreferences } from '../types'
+import { providerDefaults, type DirectConfig } from './direct'
 
-function str(v: unknown): string | undefined {
-  return typeof v === 'string' ? v : undefined
+export type AppConfig = ContentPreferences & { direct: DirectConfig; cache: CacheSettings; autoSaveOnExplain: boolean }
+
+function str(v: unknown): string {
+  return typeof v === 'string' ? v.trim() : ''
 }
 
-export type AppConfig = {
-  backendMode: BackendMode
-  apiBaseUrl: string
-  /** Optional gate key sent only from Local mode builds (see Settings UI). */
-  localApiKey?: string
-  /** Mouse hover triggers explain/translate tooltip; default true. */
-  hoverTranslateEnabled: boolean
-}
-
-/** Treat missing storage as enabled (default-on). */
-export function normalizeHoverTranslateEnabled(v: unknown): boolean {
-  return v !== false
+export function contentPreferences(cfg: AppConfig): ContentPreferences {
+  return { translationMode: cfg.translationMode, hoverTranslateEnabled: cfg.hoverTranslateEnabled }
 }
 
 export async function loadAppConfig(): Promise<AppConfig> {
-  const r = await chrome.storage.local.get([
-    STORAGE_KEYS.backendMode,
-    STORAGE_KEYS.apiBaseUrl,
-    STORAGE_KEYS.localApiKey,
-    STORAGE_KEYS.hoverTranslateEnabled,
-    LEGACY_SERVER_URL_KEY,
-  ])
-
-  let apiBaseUrl = str(r[STORAGE_KEYS.apiBaseUrl])?.trim() ?? ''
-
-  const legacy = str(r[LEGACY_SERVER_URL_KEY])?.trim()
-  if (!apiBaseUrl && legacy) {
-    apiBaseUrl = legacy
+  const r = await chrome.storage.local.get(Object.values(keys))
+  const translationMode = r[keys.translationMode] === 'direct' ? 'direct' : 'browser'
+  const saved = r[keys.direct] as Partial<DirectConfig> | undefined
+  let direct = providerDefaults('openai')
+  if (saved?.provider === 'custom' || saved?.provider === 'deepseek' || saved?.provider === 'openai') {
+    direct = {
+      provider: saved.provider, model: str(saved.model),
+      base: str(saved.base), apiKey: str(saved.apiKey),
+    }
   }
 
-  if (!apiBaseUrl) {
-    apiBaseUrl = DEFAULT_LOCAL_API_BASE
+  return {
+    autoSaveOnExplain: r[keys.autoSaveOnExplain] !== false,
+    cache: readCacheSettings(r[keys.cache]),
+    translationMode, direct, hoverTranslateEnabled: r[keys.hoverTranslateEnabled] !== false,
   }
-
-  const backendMode: BackendMode =
-    str(r[STORAGE_KEYS.backendMode]) === 'hosted' ? 'hosted' : 'local'
-
-  const localApiKey = str(r[STORAGE_KEYS.localApiKey])
-
-  const hoverTranslateEnabled = normalizeHoverTranslateEnabled(
-    r[STORAGE_KEYS.hoverTranslateEnabled],
-  )
-
-  return { backendMode, apiBaseUrl, localApiKey, hoverTranslateEnabled }
 }
 
 export async function saveAppConfig(cfg: AppConfig): Promise<void> {
-  const prev = await loadAppConfig()
-  const keyToStore: string =
-    cfg.backendMode === 'local'
-      ? (cfg.localApiKey ?? '')
-      : (prev.localApiKey ?? '')
-
+  validateCacheSettings(cfg.cache)
+  await chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
   await chrome.storage.local.set({
-    [STORAGE_KEYS.backendMode]: cfg.backendMode,
-    [STORAGE_KEYS.apiBaseUrl]: cfg.apiBaseUrl.trim() || DEFAULT_LOCAL_API_BASE,
-    [STORAGE_KEYS.localApiKey]: keyToStore,
-    [STORAGE_KEYS.hoverTranslateEnabled]: cfg.hoverTranslateEnabled,
-    [LEGACY_SERVER_URL_KEY]: cfg.apiBaseUrl.trim() || DEFAULT_LOCAL_API_BASE,
+    [keys.translationMode]: cfg.translationMode,
+    [keys.direct]: cfg.direct,
+    [keys.cache]: cfg.cache,
+    [keys.autoSaveOnExplain]: cfg.autoSaveOnExplain,
+    [keys.hoverTranslateEnabled]: cfg.hoverTranslateEnabled,
   })
 }

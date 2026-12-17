@@ -1,3 +1,4 @@
+import { Backup } from './pages/Backup'
 import { useState } from 'react'
 import { Icon } from '../Icon'
 import mascot from '../../icons/icon48.png'
@@ -13,6 +14,7 @@ const pages = [
 
 export function App() {
   const [page, setPage] = useState<(typeof pages)[number][0]>('list')
+  if (location.hash === '#backup') return <Backup />
 
   return (
     <>

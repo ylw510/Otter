@@ -1,126 +1,53 @@
-import type { Message, SaveWordRequest, UpdateWordRequest, Word } from '../types'
-import { LOG_PREFIX } from '../brand'
-import { raceSendMessage } from './messaging'
+import type { SaveWordRequest, Word } from '../types'
+import type { DbCommand } from '../db/protocol'
 
-const SAVE_LOG = `${LOG_PREFIX}[saveWord]`
+type WordCommand = Extract<DbCommand, { type: 'GET_WORDS' | 'SAVE_WORD' | 'UPDATE_WORD' }>
+const RELOAD = '扩展已重新加载，请刷新本页面后再试（Extension context invalidated）。'
 
-const CONTEXT_INVALID_MSG =
-  '扩展已重新加载，请刷新本页面后再试（Extension context invalidated）。'
-
-/**
- * 扩展重载后旧 content script 可能仍处于「僵尸」状态：id 仍有值，但 sendMessage / storage 已不可用。
- */
-export function isExtensionContextValid(): boolean {
+async function request(command: WordCommand): Promise<unknown> {
+  let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    if (typeof chrome === 'undefined' || !chrome.runtime?.id) {
-      return false
+    if (!globalThis.chrome?.runtime?.id) throw new Error(RELOAD)
+    const result: unknown = await Promise.race([
+      chrome.runtime.sendMessage(command),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('词库请求超时，请重试')), 18_000)
+      }),
+    ])
+    if (result && typeof result === 'object' && 'error' in result && typeof result.error === 'string') {
+      throw new Error(result.error)
     }
-    chrome.runtime.getManifest()
-    return true
-  } catch {
-    return false
-  }
-}
-
-export function isExtensionContextInvalidatedError(e: unknown): boolean {
-  const m = e instanceof Error ? e.message : String(e)
-  return /extension context invalidated/i.test(m)
-}
-
-function isWordPayload(res: unknown): res is Word {
-  return (
-    typeof res === 'object' &&
-    res !== null &&
-    'id' in res &&
-    typeof (res as { id?: unknown }).id === 'string' &&
-    (res as { id: string }).id.length > 0 &&
-    'word' in res &&
-    typeof (res as { word?: unknown }).word === 'string'
-  )
-}
-
-function assertWordResponse(res: unknown, op: string): Word {
-  if (
-    res &&
-    typeof res === 'object' &&
-    'error' in res &&
-    typeof (res as { error?: unknown }).error === 'string'
-  ) {
-    throw new Error((res as { error: string }).error)
-  }
-  if (!isWordPayload(res)) {
-    console.warn(SAVE_LOG, `${op} invalid response`, res)
-    throw new Error(`${op} failed`)
-  }
-  return res
-}
-
-/** Service Worker 写入 IndexedDB（唯一写库路径） */
-export async function saveWord(data: {
-  word: string
-  sentence?: string
-  source_url: string
-  source_site: string
-  source_title?: string
-}): Promise<Word> {
-  if (!isExtensionContextValid()) {
-    throw new Error(CONTEXT_INVALID_MSG)
-  }
-  const payload: SaveWordRequest = {
-    word: data.word,
-    sentence: data.sentence,
-    source_url: data.source_url,
-    source_site: data.source_site,
-    source_title: data.source_title,
-  }
-  const msg: Message<SaveWordRequest> = { type: 'SAVE_WORD', payload }
-  try {
-    const res = await raceSendMessage<Word | { error?: string }>(msg)
-    return assertWordResponse(res, 'saveWord')
-  } catch (e) {
-    if (!isExtensionContextValid() || isExtensionContextInvalidatedError(e)) {
-      throw new Error(CONTEXT_INVALID_MSG, { cause: e })
+    return result
+  } catch (error) {
+    if (error instanceof Error && /extension context invalidated/i.test(error.message)) {
+      throw new Error(RELOAD, { cause: error })
     }
-    throw e
+    throw error
+  } finally {
+    clearTimeout(timer)
   }
 }
 
-export async function updateWord(
-  id: string,
-  translation: string,
-): Promise<Word> {
-  if (!isExtensionContextValid()) {
-    throw new Error(CONTEXT_INVALID_MSG)
+async function writeWord(command: Exclude<WordCommand, { type: 'GET_WORDS' }>): Promise<Word> {
+  const result = await request(command)
+  if (!result || typeof result !== 'object' ||
+      !('id' in result) || typeof result.id !== 'string' || !result.id ||
+      !('word' in result) || typeof result.word !== 'string') {
+    throw new Error('保存词条失败')
   }
-  const payload: UpdateWordRequest = { id, translation }
-  const msg: Message<UpdateWordRequest> = { type: 'UPDATE_WORD', payload }
-  try {
-    const res = await raceSendMessage<Word | { error?: string }>(msg)
-    return assertWordResponse(res, 'updateWord')
-  } catch (e) {
-    if (!isExtensionContextValid() || isExtensionContextInvalidatedError(e)) {
-      throw new Error(CONTEXT_INVALID_MSG, { cause: e })
-    }
-    throw e
-  }
+  return result as Word
+}
+
+export function saveWord(payload: SaveWordRequest) {
+  return writeWord({ type: 'SAVE_WORD', payload })
+}
+
+export function updateWord(id: string, translation: string) {
+  return writeWord({ type: 'UPDATE_WORD', payload: { id, translation } })
 }
 
 export async function getWords(): Promise<Word[]> {
-  if (!isExtensionContextValid()) {
-    console.warn(SAVE_LOG, 'context invalidated → empty list')
-    return []
-  }
-  try {
-    const msg: Message = { type: 'GET_WORDS', payload: {} }
-    const res = await raceSendMessage<Word[] | { error?: string }>(msg)
-    if (Array.isArray(res)) {
-      return res
-    }
-    if (res && typeof res === 'object' && 'error' in res) {
-      console.warn(SAVE_LOG, 'getWords error', res.error)
-    }
-  } catch (e) {
-    console.warn(SAVE_LOG, 'getWords failed', e)
-  }
-  return []
+  const words = await request({ type: 'GET_WORDS' })
+  if (!Array.isArray(words)) throw new Error('读取词库失败')
+  return words
 }

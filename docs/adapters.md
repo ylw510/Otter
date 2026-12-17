@@ -8,8 +8,6 @@
 
 - `match()`：判断当前页面是否启用适配器
 - `getInputBoxes()`：提供额外输入框目标
-- `injectRewriteButton()`：保留给特殊注入场景
-- `extractContext()`：提取短上下文信息
 
 ## 内置适配
 

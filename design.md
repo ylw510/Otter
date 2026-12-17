@@ -1,70 +1,13 @@
-# Otter — 架构设计说明（中文）
+# Otter 设计说明
 
-[English](design.en.md) | 中文版
+[English](design.en.md)
 
-## 1. 设计目标
+Otter 把收藏、阅读和写作放在浏览器中。安装扩展后即可使用本机词库。需要结合原句解释或多种风格英文改写的用户可以配置模型直连。
 
-Otter 采用“扩展优先”的产品形态：浏览器扩展是唯一用户交互界面，后端作为可替换能力层，负责数据存储、LLM 调用与接口编排。  
-核心目标是把阅读与写作增强能力嵌入真实网页，不让用户在多个工具之间切换。
+## 设计原则
 
-## 2. 整体架构（分层）
+1. **本机优先**　默认在浏览器内英译中。网络请求由用户选择的翻译方式决定。
+2. **数据可携带**　词库使用 SQLite WASM 和 OPFS，支持标准数据库导入、导出和定时备份。模型密钥与词库分开保存。
+3. **恢复可控**　默认合并新词条。完整替换需要确认。文件校验和写入失败时保留原数据。
 
-### 2.1 Extension UI 层（Content Script + Popup）
-
-- 内容脚本负责页面内交互：划词菜单、改写入口、解释触发等。
-- Popup 负责词表、设置和调试视图。
-- UI 层不直接耦合后端地址与鉴权细节，通过消息交给 Service Worker。
-
-### 2.2 Extension 网关层（Service Worker）
-
-- `extension/src/background/service-worker.ts` 是扩展内唯一网络出口。
-- 统一接收消息：`REWRITE_TEXT`、`EXPLAIN_TEXT`、`SAVE_WORD`、`GET_WORDS`、`UPDATE_WORD`。
-- 负责超时控制（15s）、错误兜底、日志记录。
-
-### 2.3 Backend Client 抽象层（Local / Hosted）
-
-- `extension/src/backend/backendClient.ts` 定义统一 `BackendClient` 契约。
-- 通过 `createBackendClient(config, fetchWithTimeout)` 按 `backendMode` 选择实现：
-  - `LocalHttpBackendClient`：可附加 `Extension-Key`（来自 `localApiKey`）。
-  - `HostedHttpBackendClient`：默认不携带扩展侧密钥。
-- 所有请求统一带 `Client-API-Version`，并访问 `/api/v1/*`。
-
-### 2.4 FastAPI 应用层
-
-- 入口：`server/main.py`。
-- 路由统一挂载在 `/api/v1`：
-  - `/rewrite`
-  - `/explain`
-  - `/words`
-- 健康检查：`GET /health` 返回 `ok`、`api_version`、`service`。
-
-### 2.5 数据与模型层
-
-- 持久化通过 `init_db()` 初始化，默认 SQLite（由 `DATABASE_URL` 决定）。
-- 词条数据由 `words` 路由读写。
-- LLM 能力由后端服务层统一调用，扩展不持有 Provider 密钥。
-
-## 3. 层间交互（关键链路）
-
-### 3.1 改写/解释链路
-
-1. 用户在页面或输入框触发改写/解释。  
-2. Content Script 向 Service Worker 发送消息。  
-3. Service Worker 加载配置并创建对应 Backend Client。  
-4. Backend Client 调用 `/api/v1/rewrite` 或 `/api/v1/explain`。  
-5. 后端完成 LLM 处理并返回结果。  
-6. Service Worker 将结果回传给 UI 渲染。
-
-### 3.2 保存单词链路
-
-1. 用户触发保存，内容脚本组织 `word/sentence/source_*`。  
-2. Service Worker 分配 UUID 并先写入 IndexedDB，然后通知弹窗刷新。
-3. 后台按词条 ID 顺序发送创建和编辑。重发创建请求会保留服务器已更新的释义。
-4. 编辑时如后台缺少此词条，先补存再更新。网络故障会重试一次，本地结果始终可用。
-
-## 4. 架构约束与边界
-
-- API 前缀固定为 `/api/v1`，扩展与后端通过版本头协同演进。  
-- CORS 由后端统一配置（`CORS_ORIGINS` + `CORS_ALLOW_ORIGIN_REGEX`）。  
-- 安全边界在后端：模型密钥与真实调用逻辑不进入扩展端。  
-- 扩展内仅维护“消息层 + 客户端抽象层”，保证本地/托管模式可平滑切换。
+参阅[扩展架构](docs/architecture.md)、[词库格式](docs/data-model.md)和[隐私说明](docs/privacy.md)。

@@ -1,6 +1,6 @@
 @echo off
 REM Otter backend startup script (Windows)
-REM Environment: OTTER_HOST (default 0.0.0.0), OTTER_PORT (default 8000)
+REM Environment: OTTER_HOST (default 127.0.0.1), OTTER_PORT (default 8000)
 REM In Git Bash set port with: export OTTER_PORT=8001 (not cmd "set" syntax)
 
 cd /d "%~dp0"
@@ -19,10 +19,10 @@ if not exist ".venv\Scripts\uvicorn.exe" (
     exit /b 1
 )
 
-if "%OTTER_HOST%"=="" set "OTTER_HOST=0.0.0.0"
+if "%OTTER_HOST%"=="" set "OTTER_HOST=127.0.0.1"
 if "%OTTER_PORT%"=="" set "OTTER_PORT=8000"
 
-.venv\Scripts\python.exe check_port.py %OTTER_PORT%
+.venv\Scripts\python.exe check_port.py %OTTER_PORT% "%OTTER_HOST%"
 if errorlevel 1 exit /b 1
 
 .venv\Scripts\uvicorn main:app --host %OTTER_HOST% --port %OTTER_PORT% --reload %*

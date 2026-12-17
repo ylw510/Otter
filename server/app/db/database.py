@@ -1,16 +1,12 @@
-import os
 from collections.abc import AsyncGenerator
 
 from sqlalchemy import inspect, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "sqlite+aiosqlite:///./copilot.db",
-)
+from app.config import settings
 
-engine = create_async_engine(DATABASE_URL, echo=False)
+engine = create_async_engine(settings.database_url, echo=False, hide_parameters=True)
 async_session_maker = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
 
@@ -34,28 +30,17 @@ def _sqlite_migrate_words_sync(connection) -> None:
         statements.append("ALTER TABLE words ADD COLUMN user_id VARCHAR")
     if "context_sentence" not in cols:
         statements.append("ALTER TABLE words ADD COLUMN context_sentence TEXT")
-    if "phase" not in cols:
-        statements.append("ALTER TABLE words ADD COLUMN phase VARCHAR")
-    if "learning_step" not in cols:
-        statements.append("ALTER TABLE words ADD COLUMN learning_step INTEGER")
-    if "last_review_at" not in cols:
-        statements.append("ALTER TABLE words ADD COLUMN last_review_at INTEGER")
-    if "lapses" not in cols:
-        statements.append("ALTER TABLE words ADD COLUMN lapses INTEGER DEFAULT 0")
-    if "scheduler" not in cols:
-        statements.append("ALTER TABLE words ADD COLUMN scheduler VARCHAR")
-    if "fsrs_card_json" not in cols:
-        statements.append("ALTER TABLE words ADD COLUMN fsrs_card_json TEXT")
     for sql in statements:
         connection.execute(text(sql))
 
 
 async def init_db() -> None:
-    import app.models.rewrite_history  # noqa: F401
-    import app.models.user_preference  # noqa: F401
-    import app.models.word  # noqa: F401
+    from app.models.word import Word
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-        if "sqlite" in (DATABASE_URL or "").lower():
+        if engine.dialect.name == "sqlite":
             await conn.run_sync(_sqlite_migrate_words_sync)
+            # create_all skips indexes on pre-existing tables.
+            for index in Word.__table__.indexes:
+                await conn.run_sync(index.create, checkfirst=True)

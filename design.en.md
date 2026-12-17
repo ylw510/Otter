@@ -18,7 +18,7 @@ Browser-native English copilot focused on real-world reading/writing loops, not 
 - Selection menu: save / explain / rewrite
 - Writing assistant button on editable surfaces
 - Hover explain with debounce for cost control
-- Popup for saved words and review flow
+- Popup for saved words and settings
 
 ## Engineering priorities
 
@@ -32,4 +32,4 @@ Browser-native English copilot focused on real-world reading/writing loops, not 
 1. Save flow + popup list
 2. Rewrite flow
 3. Hover explain + persistence
-4. Review flow + polish
+4. Polish the word list

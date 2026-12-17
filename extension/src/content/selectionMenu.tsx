@@ -1,7 +1,9 @@
+import { Icon } from '../Icon'
 /* Content script entry: exports init hook + inline UI — not Fast Refresh oriented */
 /* eslint-disable react-refresh/only-export-components */
-import { createRoot, type Root } from 'react-dom/client'
-import { useEffect, useState, type CSSProperties } from 'react'
+import type { Root } from 'react-dom/client'
+import { mountSurface } from './mount'
+import { useEffect, useState } from 'react'
 import { APP_NAME, LOG_PREFIX, prefixedDomId } from '../brand'
 import type { ExplainRequest, Message } from '../types'
 import { getContextSentence, siteLabel } from '../utils/dom'
@@ -27,10 +29,7 @@ function ensureShadowMount() {
   host = document.createElement('div')
   host.id = prefixedDomId('copilot-host')
   document.body.appendChild(host)
-  const shadow = host.attachShadow({ mode: 'open' })
-  const mount = document.createElement('div')
-  shadow.appendChild(mount)
-  reactRoot = createRoot(mount)
+  reactRoot = mountSurface(host)
 }
 
 function closeMenu() {
@@ -46,20 +45,40 @@ type MenuProps = {
   text: string
   top: number
   left: number
+  above: boolean
   onDone: () => void
 }
 
-function FloatingMenu({ text, top, left, onDone }: MenuProps) {
+function FloatingMenu({ text, top, left, above, onDone }: MenuProps) {
   const [toast, setToast] = useState<string | null>(null)
   const [isError, setIsError] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [explainBusy, setExplainBusy] = useState(false)
   const [explainText, setExplainText] = useState<string | null>(null)
 
   useEffect(() => {
-    return () => setToast(null)
-  }, [])
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onDone()
+    }
+    document.addEventListener('keydown', onKey)
+    window.addEventListener('resize', onDone)
+    window.addEventListener('scroll', onDone)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('resize', onDone)
+      window.removeEventListener('scroll', onDone)
+    }
+  }, [onDone])
+
+  useEffect(() => {
+    if (!toast || isError) return
+    const timer = window.setTimeout(onDone, 850)
+    return () => window.clearTimeout(timer)
+  }, [toast, isError, onDone])
 
   const handleSave = async () => {
+    setSaving(true)
+    setToast(null)
     const payload = {
       word: text,
       sentence: getContextSentence(text),
@@ -78,23 +97,19 @@ function FloatingMenu({ text, top, left, onDone }: MenuProps) {
         id: result.id,
         word: result.word,
       })
-      setToast('✅ Saved!')
+      setToast('已保存到我的词汇')
       setIsError(false)
-      setTimeout(() => {
-        onDone()
-      }, 650)
     } catch (e) {
       console.error(`${LOG_PREFIX}[Save] saveWord() rejected`, e)
-      const tip =
-        e instanceof Error && e.message
-          ? `❌ ${e.message}`
-          : '❌ Failed'
-      setToast(tip)
+      setToast(e instanceof Error && e.message ? e.message : '保存失败')
       setIsError(true)
+    } finally {
+      setSaving(false)
     }
   }
 
   const handleExplain = async () => {
+    setToast(null)
     setExplainBusy(true)
     setExplainText(null)
     try {
@@ -111,129 +126,52 @@ function FloatingMenu({ text, top, left, onDone }: MenuProps) {
         error?: string
       }
       if (data?.error) {
-        setToast(`❌ ${data.error}`)
+        setToast(data.error)
         setIsError(true)
       } else {
         setExplainText(data?.explanation ?? '')
       }
     } catch {
-      setToast('❌ Explain failed')
+      setToast('获取释义失败')
       setIsError(true)
     } finally {
       setExplainBusy(false)
     }
   }
 
-  const btnStyle: CSSProperties = {
-    background: 'transparent',
-    border: 'none',
-    color: '#fff',
-    fontSize: '12px',
-    padding: '4px 8px',
-    borderRadius: '6px',
-    cursor: 'pointer',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '4px',
-    whiteSpace: 'nowrap',
+  const feedbackPosition = {
+    '--anchor': `${left}px`,
+    ...(above ? { bottom: window.innerHeight - top + 8 } : { top: top + 50 }),
   }
+  const busy = saving || explainBusy || (!!toast && !isError)
 
   return (
     <>
-      <div
-        style={{
-          position: 'fixed',
-          top,
-          left,
-          transform: 'translateX(-50%)',
-          zIndex: 2147483647,
-          background: '#1a1a1a',
-          borderRadius: '8px',
-          padding: '6px 4px',
-          display: 'flex',
-          gap: '4px',
-          boxShadow: '0 4px 16px rgba(0,0,0,0.3)',
-        }}
-      >
-        <button
-          type="button"
-          title={`${APP_NAME}：保存到词汇表（勿与浏览器自带浮条混淆）`}
-          aria-label={`${APP_NAME} Save word`}
-          style={btnStyle}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.background = '#333'
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.background = 'transparent'
-          }}
-          onClick={() => {
-            void handleSave().catch((err) => {
-              console.error(`${LOG_PREFIX}[Save] unhandled rejection`, err)
-            })
-          }}
-        >
-          💾 Save
+      <div className="surface tools" style={{ top, left }} onMouseDown={(e) => e.preventDefault()}>
+        <button type="button" className="primary" title={`${APP_NAME} · 保存到词汇表`}
+          disabled={busy} onClick={() => void handleSave()}>
+          <Icon name="bookmark" size={16} /> {saving ? '保存中' : '保存'}
         </button>
-        <button
-          type="button"
-          style={{
-            ...btnStyle,
-            opacity: explainBusy ? 0.6 : 1,
-          }}
-          disabled={explainBusy}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.background = '#333'
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.background = 'transparent'
-          }}
-          onClick={() => void handleExplain()}
-        >
-          📖 Explain
+        <button type="button" disabled={busy} onClick={() => void handleExplain()}>
+          <Icon name="book" size={16} /> {explainBusy ? '查询中' : '解释'}
         </button>
       </div>
-      {explainText !== null ? (
-        <div
-          style={{
-            position: 'fixed',
-            bottom: '72px',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            width: 'min(420px, calc(100vw - 32px))',
-            maxHeight: '220px',
-            overflow: 'auto',
-            background: '#18181b',
-            border: '1px solid #3f3f46',
-            borderRadius: '10px',
-            padding: '12px 14px',
-            fontSize: '13px',
-            lineHeight: 1.5,
-            color: '#e4e4e7',
-            zIndex: 2147483647,
-            boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
-          }}
-        >
-          {explainText || '—'}
+      {!toast && explainText !== null && (
+        <div className="surface explanation" style={feedbackPosition} role="status">
+          <div className="heading">
+            <Icon name="book" /> {text}
+            <button className="close" aria-label="关闭释义" onClick={onDone}>
+              <Icon name="close" />
+            </button>
+          </div>
+          {explainText || '暂无释义'}
         </div>
-      ) : null}
-      {toast ? (
-        <div
-          style={{
-            position: 'fixed',
-            bottom: '24px',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            background: isError ? '#7f1d1d' : '#14532d',
-            color: '#fff',
-            padding: '8px 14px',
-            borderRadius: '8px',
-            fontSize: '13px',
-            zIndex: 2147483647,
-          }}
-        >
+      )}
+      {toast && (
+        <div style={feedbackPosition} className={isError ? 'toast error' : 'toast'} role={isError ? 'alert' : 'status'}>
           {toast}
         </div>
-      ) : null}
+      )}
     </>
   )
 }
@@ -284,19 +222,19 @@ export function initSelectionMenu() {
       }
 
       /** fixed + getBoundingClientRect 均为视口坐标，禁止再加 scrollX/Y（否则菜单会跑出屏幕） */
-      const top =
-        rect.height > 0 || rect.width > 0
-          ? rect.top - 48
-          : e.clientY - 48
-      const left =
-        rect.height > 0 || rect.width > 0
-          ? rect.left + rect.width / 2
-          : e.clientX
+      const above = rect.top > window.innerHeight - rect.bottom
+      const anchor = above ? rect.top - 50 : rect.bottom + 8
+      const top = Math.max(4, Math.min(anchor, window.innerHeight - 46))
+      const center = rect.left + rect.width / 2
+      const margin = Math.min(100, window.innerWidth / 2)
+      const left = Math.max(margin, Math.min(center, window.innerWidth - margin))
 
       reactRoot?.render(
         <FloatingMenu
+          key={selected}
           text={selected}
           top={top}
+          above={above}
           left={left}
           onDone={closeMenu}
         />,

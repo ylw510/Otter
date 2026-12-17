@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exit 0 if TCP port is free to bind on 0.0.0.0; 1 if in use or check failed."""
+"""Exit 0 if TCP port is free to bind on the selected host; 1 if in use or check failed."""
 from __future__ import annotations
 
 import errno
@@ -8,8 +8,8 @@ import sys
 
 
 def main() -> int:
-    if len(sys.argv) != 2:
-        print("用法: check_port.py <端口>", file=sys.stderr)
+    if len(sys.argv) not in (2, 3):
+        print("用法: check_port.py <端口> [主机]", file=sys.stderr)
         return 2
     try:
         port = int(sys.argv[1], 10)
@@ -20,9 +20,10 @@ def main() -> int:
         print("check_port.py: 端口必须在 1-65535", file=sys.stderr)
         return 2
 
-    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    host = sys.argv[2] if len(sys.argv) == 3 else "127.0.0.1"
+    sock = socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET, socket.SOCK_STREAM)
     try:
-        sock.bind(("0.0.0.0", port))
+        sock.bind((host, port))
     except OSError as e:
         winerr = getattr(e, "winerror", None)
         if e.errno == errno.EADDRINUSE or winerr == 10048:  # WSAEADDRINUSE

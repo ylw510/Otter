@@ -3,20 +3,6 @@
 
 export type BackendMode = 'local' | 'hosted'
 
-export type WordPhase = 'learning' | 'review' | 'relearning'
-
-export type FsrsCardSnapshot = {
-  due: number
-  stability: number
-  difficulty: number
-  scheduled_days: number
-  learning_steps: number
-  reps: number
-  lapses: number
-  state: number
-  last_review?: number
-}
-
 export type Word = {
   id: string
   user_id?: string
@@ -29,17 +15,6 @@ export type Word = {
   source_title?: string
   source_site?: string
   created_at: number
-  review_count: number
-  next_review_at?: number
-  ease_factor: number
-  interval?: number
-  phase?: WordPhase
-  learning_step?: number
-  last_review_at?: number
-  /** Present when scheduled with FSRS (ts-fsrs). */
-  scheduler?: 'fsrs'
-  fsrs_card?: FsrsCardSnapshot
-  lapses?: number
 }
 
 export type ExplainRequest = {
@@ -76,34 +51,12 @@ export type UpdateWordRequest = {
   translation: string
 }
 
-export type ReviewStats = {
-  due: number
-  learning: number
-  relearning: number
-  reviewDue: number
-  totalWords: number
-}
-
-export type PreviewReviewRequest = {
-  word_id: string
-}
-
-export type ReviewOutcomePreview = {
-  rating: ReviewRating
-  nextReviewAt: number
-  label: string
-}
-
 export type MessageType =
   | 'SAVE_WORD'
   | 'UPDATE_WORD'
   | 'REWRITE_TEXT'
   | 'EXPLAIN_TEXT'
   | 'GET_WORDS'
-  | 'GET_REVIEW_NEXT'
-  | 'GET_REVIEW_STATS'
-  | 'PREVIEW_REVIEW'
-  | 'SUBMIT_REVIEW'
 
 export type Message<T = unknown> = {
   type: MessageType
@@ -125,19 +78,3 @@ export const DEFAULT_STYLES: RewriteStyle[] = [
   'casual',
   'twitter_tech',
 ]
-
-export type ReviewItem = {
-  word_id: string
-  word: string
-  sentence?: string
-  explanation?: string
-  translation?: string
-  phase?: WordPhase
-}
-
-export type ReviewRating = 'again' | 'hard' | 'good' | 'easy'
-
-export type ReviewAnswer = {
-  word_id: string
-  rating: ReviewRating
-}

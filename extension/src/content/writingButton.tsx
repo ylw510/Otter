@@ -52,19 +52,20 @@ function attachButton(input: HTMLElement) {
   const shadow = host.attachShadow({ mode: 'open' })
   const btn = document.createElement('button')
   btn.type = 'button'
-  btn.textContent = '✨'
-  btn.title = `AI Rewrite (${APP_NAME})`
+  btn.textContent = '✦'
+  btn.title = `AI 改写 (${APP_NAME})`
   btn.style.width = '32px'
   btn.style.height = '28px'
-  btn.style.background = '#6366f1'
+  btn.style.background = '#5045c8'
   btn.style.border = 'none'
-  btn.style.borderRadius = '6px'
+  btn.style.borderRadius = '9px'
   btn.style.color = 'white'
-  btn.style.fontSize = '14px'
+  btn.style.fontSize = '18px'
   btn.style.cursor = 'pointer'
   btn.style.opacity = '0'
+  btn.style.visibility = 'hidden'
   btn.style.transition = 'opacity 0.2s'
-  btn.style.boxShadow = '0 2px 8px rgba(0,0,0,0.2)'
+  btn.style.boxShadow = '0 2px 8px rgba(47,40,144,0.22)'
   shadow.appendChild(btn)
   document.body.appendChild(host)
 
@@ -81,13 +82,19 @@ function attachButton(input: HTMLElement) {
 
   input.addEventListener('focus', () => {
     reposition()
+    btn.style.visibility = 'visible'
     btn.style.opacity = '1'
   })
-  input.addEventListener('blur', () => {
+  const hideAfterBlur = () => {
     window.setTimeout(() => {
-      btn.style.opacity = '0'
+      if (document.activeElement !== input && shadow.activeElement !== btn) {
+        btn.style.opacity = '0'
+        btn.style.visibility = 'hidden'
+      }
     }, 180)
-  })
+  }
+  input.addEventListener('blur', hideAfterBlur)
+  btn.addEventListener('blur', hideAfterBlur)
   window.addEventListener('scroll', reposition, true)
   window.addEventListener('resize', reposition)
 

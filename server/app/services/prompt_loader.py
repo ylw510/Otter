@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-import os
-from pathlib import Path
+import re
+from functools import lru_cache
 
-_SERVER_ROOT = Path(__file__).resolve().parents[2]
-_PROMPTS_DIR = _SERVER_ROOT / "prompts"
+from app.config import SERVER_ROOT, settings
+from app.errors import AIUnavailable
+
+_PROMPTS_DIR = SERVER_ROOT / "prompts"
 
 _STYLE_DESCRIPTIONS: dict[str, str] = {
     "professional": (
@@ -22,58 +24,58 @@ _STYLE_DESCRIPTIONS: dict[str, str] = {
 }
 
 
-def _rewrite_version_id() -> str:
-    return (os.getenv("PROMPT_VERSION_REWRITE") or "rewrite_v1").strip()
+_TOKEN = re.compile(r"{{([A-Z_]+)}}")
 
 
-def _explain_version_id() -> str:
-    return (os.getenv("PROMPT_VERSION_EXPLAIN") or "explain_v1").strip()
-
-
-def _read_template(filename: str) -> str:
+def _read_template(filename: str, required: frozenset[str]) -> str | None:
     path = _PROMPTS_DIR / f"{filename}.txt"
-    if not path.is_file():
-        raise FileNotFoundError(f"Prompt template not found: {path}")
-    return path.read_text(encoding="utf-8")
+    try:
+        template = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return None
+    return template if set(_TOKEN.findall(template)) == required else None
+
+
+_REWRITE_FIELDS = frozenset({"TEXT", "STYLE_LIST", "RESPONSE_JSON_LINES"})
+_EXPLAIN_FIELDS = frozenset({"TEXT", "CONTEXT_BLOCK"})
+
+
+def warm_templates() -> None:
+    # Each lifespan picks up edits. No filesystem reads on the request path.
+    get_prompt_loader.cache_clear()
+    get_prompt_loader()
+
+
+def _render(template: str | None, **values: str) -> str:
+    if template is None:
+        raise AIUnavailable("Missing or invalid prompt template")
+    # Only substitute placeholders from the template, never from selected text.
+    return _TOKEN.sub(lambda m: values[m[1]], template)
 
 
 class PromptLoader:
     """Loads prompts by version id for A/B or staged rollouts."""
 
+    def __init__(self):
+        self._rewrite = _read_template(settings.prompt_rewrite, _REWRITE_FIELDS)
+        self._explain = _read_template(settings.prompt_explain, _EXPLAIN_FIELDS)
+
     def render_rewrite(self, text: str, styles: list[str]) -> str:
-        vid = _rewrite_version_id()
-        template = _read_template(vid)
         style_list = "\n".join(
             f"- {s}: {_STYLE_DESCRIPTIONS.get(s, s)}" for s in styles
         )
         lines = ",\n".join(f'  "{s}": "..."' for s in styles)
-        return (
-            template.replace("{{STYLE_LIST}}", style_list)
-            .replace("{{TEXT}}", text)
-            .replace("{{RESPONSE_JSON_LINES}}", lines)
-        )
+        return _render(self._rewrite, STYLE_LIST=style_list, TEXT=text, RESPONSE_JSON_LINES=lines)
 
     def render_explain(self, text: str, sentence: str = "") -> str:
-        vid = _explain_version_id()
-        template = _read_template(vid)
         ctx = ""
         if sentence.strip():
             ctx = (
                 f'\nIt appears in this sentence (context):\n"{sentence.strip()}"\n'
             )
-        block = ""
-        if ctx:
-            block = ctx
-        return (
-            template.replace("{{TEXT}}", text).replace("{{CONTEXT_BLOCK}}", block)
-        )
+        return _render(self._explain, TEXT=text, CONTEXT_BLOCK=ctx)
 
 
-_loader: PromptLoader | None = None
-
-
+@lru_cache(maxsize=1)
 def get_prompt_loader() -> PromptLoader:
-    global _loader
-    if _loader is None:
-        _loader = PromptLoader()
-    return _loader
+    return PromptLoader()

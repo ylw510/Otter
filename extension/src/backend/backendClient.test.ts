@@ -17,6 +17,7 @@ describe('createBackendClient', () => {
       backendMode: 'local',
       apiBaseUrl: 'http://localhost:8000',
       localApiKey: 'k',
+      hoverTranslateEnabled: true,
     }
     const client = createBackendClient(
       cfg,
@@ -43,6 +44,7 @@ describe('createBackendClient', () => {
       backendMode: 'hosted',
       apiBaseUrl: 'https://api.example.com',
       localApiKey: 'k',
+      hoverTranslateEnabled: true,
     }
     const client = createBackendClient(
       cfg,
@@ -52,5 +54,18 @@ describe('createBackendClient', () => {
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     const h = init.headers as Record<string, string>
     expect(h['Extension-Key']).toBeUndefined()
+  })
+})
+
+it('preserves the server error detail and HTTP status', async () => {
+  const client = createBackendClient({
+    backendMode: 'local',
+    apiBaseUrl: 'http://localhost:8000',
+    hoverTranslateEnabled: true,
+  }, async () => Response.json({
+    code: 'model_timeout', detail: '模型响应超时', request_id: 'mock',
+  }, { status: 504 }))
+  await expect(client.explain({ text: 'otter' })).rejects.toMatchObject({
+    status: 504, message: '模型响应超时',
   })
 })

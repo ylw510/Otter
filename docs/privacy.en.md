@@ -8,7 +8,7 @@ Local backend (`http://localhost:8000`) is the recommended default. Vocabulary, 
 
 ## Data flow
 
-1. Extension -> backend: rewrite/explain/save/review requests
+1. Extension -> backend: rewrite, explain, save and edit requests. Editing a missing record also sends its word, context and source to the current backend. Choose a trusted destination before switching servers.
 2. Backend -> LLM provider: only when provider keys are configured on backend
 
 ## Local vs Hosted

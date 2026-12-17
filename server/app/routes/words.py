@@ -1,127 +1,53 @@
-import time
-from typing import Any
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.access import Owner
 from app.db.database import get_session
-from app.models.word import Word as WordModel
-from app.services.fsrs_word_bridge import (
-    datetime_to_ms,
-    init_fsrs_card_json,
-    state_to_phase,
-)
-from fsrs import Card
+from app.schemas import ErrorResponse, WordCreate, WordResponse, WordUpdate
+from app.services import word_service
 
 router = APIRouter()
+Session = Annotated[AsyncSession, Depends(get_session)]
 
 
-class WordCreate(BaseModel):
-    word: str
-    sentence: str | None = None
-    context_sentence: str | None = None
-    explanation: str | None = None
-    translation: str | None = None
-    source_url: str | None = None
-    source_title: str | None = None
-    source_site: str | None = None
-    user_id: str | None = None
+@router.post("", response_model=WordResponse, responses={409: {"model": ErrorResponse}})
+async def create_word(body: WordCreate, owner: Owner, session: Session):
+    try:
+        return await word_service.create_word(session, body, owner)
+    except word_service.WordConflict:
+        raise HTTPException(409, "Word ID already in use") from None
 
 
-class WordUpdate(BaseModel):
-    translation: str | None = None
-
-
-def row_to_dict(row: WordModel) -> dict[str, Any]:
-    fsrs_card = None
-    if row.fsrs_card_json:
-        import json
-
-        try:
-            fsrs_card = json.loads(row.fsrs_card_json)
-        except json.JSONDecodeError:
-            fsrs_card = None
-
-    return {
-        "id": row.id,
-        "user_id": row.user_id,
-        "word": row.word,
-        "sentence": row.sentence,
-        "context_sentence": row.context_sentence,
-        "explanation": row.explanation,
-        "translation": row.translation,
-        "source_url": row.source_url,
-        "source_title": row.source_title,
-        "source_site": row.source_site,
-        "created_at": row.created_at,
-        "review_count": row.review_count,
-        "next_review_at": row.next_review_at,
-        "ease_factor": row.ease_factor,
-        "interval": row.interval,
-        "phase": row.phase,
-        "learning_step": row.learning_step,
-        "last_review_at": row.last_review_at,
-        "scheduler": row.scheduler,
-        "fsrs_card": fsrs_card,
-    }
-
-
-@router.post("")
-async def create_word(
-    body: WordCreate,
-    session: AsyncSession = Depends(get_session),
+@router.get("", response_model=list[WordResponse], responses={
+    200: {"headers": {"X-Next-Cursor": {
+        "description": "Pass as cursor to fetch the next page. Absent on the last page.",
+        "schema": {"type": "string"},
+    }}}
+})
+async def list_words(
+    response: Response,
+    owner: Owner,
+    session: Session,
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0, le=2**63 - 1),
+    cursor: str | None = Query(None, min_length=1, max_length=128),
 ):
-    now_ms = int(time.time() * 1000)
-    ctx = body.context_sentence or body.sentence
-    fsrs_json = init_fsrs_card_json(now_ms)
-    card = Card.from_json(fsrs_json)
-    row = WordModel(
-        user_id=body.user_id,
-        word=body.word,
-        sentence=body.sentence,
-        context_sentence=ctx,
-        explanation=body.explanation,
-        translation=body.translation,
-        source_url=body.source_url,
-        source_title=body.source_title,
-        source_site=body.source_site,
-        next_review_at=datetime_to_ms(card.due),
-        review_count=0,
-        interval=1,
-        ease_factor=2.5,
-        phase=state_to_phase(card.state),
-        learning_step=card.step,
-        scheduler="fsrs",
-        fsrs_card_json=fsrs_json,
-    )
-    session.add(row)
-    await session.commit()
-    await session.refresh(row)
-    return row_to_dict(row)
+    if cursor and offset:
+        raise HTTPException(422, "cursor and offset cannot be combined")
+    try:
+        rows, next_cursor = await word_service.list_words(session, owner, limit, offset, cursor)
+    except word_service.InvalidCursor:
+        raise HTTPException(422, "Invalid cursor") from None
+    if next_cursor is not None:
+        response.headers["X-Next-Cursor"] = next_cursor
+    return rows
 
 
-@router.get("")
-async def list_words(session: AsyncSession = Depends(get_session)):
-    result = await session.execute(
-        select(WordModel).order_by(WordModel.created_at.desc())
-    )
-    rows = result.scalars().all()
-    return [row_to_dict(r) for r in rows]
-
-
-@router.patch("/{word_id}")
-async def update_word(
-    word_id: str,
-    body: WordUpdate,
-    session: AsyncSession = Depends(get_session),
-):
-    row = await session.get(WordModel, word_id)
+@router.patch("/{word_id}", response_model=WordResponse, responses={404: {"model": ErrorResponse}})
+async def update_word(word_id: str, body: WordUpdate, owner: Owner, session: Session):
+    row = await word_service.update_translation(session, owner, word_id, body.translation)
     if row is None:
-        raise HTTPException(status_code=404, detail="Word not found")
-    if body.translation is not None:
-        row.translation = body.translation.strip() or None
-    await session.commit()
-    await session.refresh(row)
-    return row_to_dict(row)
+        raise HTTPException(404, "Word not found")
+    return row

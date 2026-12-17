@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start FastAPI with uvicorn (default --host 0.0.0.0 --port 8000 --reload).
+# Start FastAPI with uvicorn (default --host 127.0.0.1 --port 8000 --reload).
 # Override with OTTER_HOST / OTTER_PORT, or ./run.sh --host … --port …
 # Remaining args are passed to uvicorn (after custom host/port), e.g. ./run.sh --log-level debug
 set -euo pipefail
@@ -11,7 +11,7 @@ if [[ ! -f .venv/bin/activate ]]; then
   exit 1
 fi
 
-HOST="${OTTER_HOST:-0.0.0.0}"
+HOST="${OTTER_HOST:-127.0.0.1}"
 PORT="${OTTER_PORT:-8000}"
 ARGS=()
 while [[ $# -gt 0 ]]; do
@@ -33,7 +33,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if ! .venv/bin/python check_port.py "$PORT"; then
+if ! .venv/bin/python check_port.py "$PORT" "$HOST"; then
   exit 1
 fi
 

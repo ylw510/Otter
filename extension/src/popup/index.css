@@ -1,37 +1,55 @@
 @import 'tailwindcss';
 
-/* Popup UI tokens — light-first, editorial warmth + teal accent (Issue #10) */
 @theme {
-  --font-display: 'Fraunces', ui-serif, Georgia, 'Songti SC', serif;
-  --font-sans:
-    'DM Sans', ui-sans-serif, system-ui, 'PingFang SC', 'Microsoft YaHei',
-    sans-serif;
-
-  --color-otter-canvas: #f3f0e8;
-  --color-otter-surface: #ffffff;
-  --color-otter-surface-raised: #faf8f4;
-  --color-otter-border: #e5dfd3;
-  --color-otter-border-strong: #d1c9bb;
-  --color-otter-ink: #1c1917;
-  --color-otter-muted: #57534e;
-  --color-otter-subtle: #78716c;
-  --color-otter-accent: #0f766e;
-  --color-otter-accent-hover: #0d9488;
-  --color-otter-ring: #14b8a6;
-  --color-otter-danger: #b91c1c;
-  --color-otter-danger-bg: #fef2f2;
-  --shadow-otter-sm: 0 1px 2px rgb(28 25 23 / 0.05);
-  --shadow-otter-card:
-    0 1px 2px rgb(28 25 23 / 0.04), 0 4px 14px rgb(28 25 23 / 0.06);
+  --font-sans: system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --color-otter-canvas: #f6f7fc;
+  --color-otter-border: #e2e5ef;
+  --color-otter-ink: #1c213b;
+  --color-otter-muted: #535d77;
+  --color-otter-subtle: #667089;
+  --color-otter-accent: #5045c8;
+  --color-otter-accent-hover: #4035ae;
+  --color-otter-tint: #eeedff;
+  --color-otter-danger: #b42343;
+  --shadow-otter-card: 0 2px 5px rgb(28 33 59 / 0.035);
 }
 
 body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 200px;
-  font-family: var(--font-sans);
-  font-optical-sizing: auto;
-  background-color: var(--color-otter-canvas);
+  width: 390px;
+  margin: 0 auto;
+  background: var(--color-otter-canvas);
   color: var(--color-otter-ink);
+  font: 13px/1.5 var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+@media (max-width: 389px) {
+  body { width: 100vw; min-width: 320px; }
+}
+
+button, a {
+  cursor: pointer;
+  transition: color 150ms, background-color 150ms;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: .55;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-otter-accent);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .panel {
+    @apply rounded-2xl border border-otter-border bg-white p-4 shadow-otter-card;
+  }
+  .field {
+    @apply w-full rounded-xl border border-otter-border bg-white px-3 py-2.5 text-[13px] placeholder:text-otter-subtle focus:border-otter-accent focus:outline-none focus:ring-3 focus:ring-otter-accent/10;
+  }
+  .primary {
+    @apply rounded-lg bg-otter-accent px-4 py-2 font-semibold text-white hover:bg-otter-accent-hover;
+  }
 }

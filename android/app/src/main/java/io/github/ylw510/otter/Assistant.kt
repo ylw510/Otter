@@ -13,7 +13,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Page(val title: String) { Write("助手"), Book("生词本"), Settings("设置") }
+enum class Page(val title: String) { Write("助手"), Book("生词本"), Settings("设置"), Overlay("X 划词悬浮窗") }
 
 val englishToken = Regex("[a-zA-Z]+(?:['’-][a-zA-Z]+)*")
 

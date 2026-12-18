@@ -131,6 +131,7 @@ private fun OtterApp(
                 Page.Write -> Writer(vm, copy, replace)
                 Page.Settings -> Settings(vm)
                 Page.Book -> Book(vm)
+                Page.Overlay -> XOverlaySettings(vm)
             }
         }
     }

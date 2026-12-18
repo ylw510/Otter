@@ -115,10 +115,13 @@ fun Writer(vm: Assistant, copy: (String) -> Unit, replace: ((String) -> Unit)?) 
         }
         if (!configure) Hint("点击生成时，所填内容将发送至 ${vm.config.provider.label} · ${vm.config.model}")
         if (draft.text.isBlank()) {
+            OutlinedButton({ vm.open(Page.Overlay) }, modifier = Modifier.fillMaxWidth(), shape = tile) {
+                Text("设置 X 划词悬浮窗")
+            }
             Surface(shape = tile, color = palette.primaryContainer) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("在其他应用里使用", color = palette.onPrimaryContainer, fontWeight = FontWeight.Bold)
-                    Text("选中文字，点「更多 → Otter」或「分享 → Otter」。选中后不会自动弹出。",
+                    Text("选中文字，点「更多 → Otter」或「分享 → Otter」。X 自动弹窗需单独开启。",
                         color = palette.onPrimaryContainer, fontSize = 14.sp)
                     Text("菜单里找不到？复制原句，下拉快捷设置，点「Otter 剪贴板查词」。只在点按后读取一次。",
                         color = palette.onPrimaryContainer, fontSize = 14.sp)

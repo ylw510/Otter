@@ -145,4 +145,19 @@ class SelectionTest {
             assertTrue(handler!!.activityInfo.exported)
         }
     }
+
+    @Test fun overlaySettingsRequireOptIn() {
+        Robolectric.buildActivity(MainActivity::class.java).setup().use {
+            val prefs = it.get().xOptions()
+            assertFalse(prefs.getBoolean(AUTO_LOOKUP, false))
+            ui.onNodeWithText("设置 X 划词悬浮窗").performScrollTo().performClick()
+            ui.onNodeWithText("打开系统无障碍设置").assertExists()
+            ui.onNode(isToggleable()).assertIsOff().performClick()
+            ui.waitForIdle()
+            assertTrue(prefs.getBoolean(AUTO_LOOKUP, false))
+            ui.onNode(isToggleable()).performClick()
+            ui.waitForIdle()
+            assertFalse(prefs.getBoolean(AUTO_LOOKUP, false))
+        }
+    }
 }

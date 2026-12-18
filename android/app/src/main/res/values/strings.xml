@@ -1,0 +1,4 @@
+<resources>
+    <string name="x_service_name">Otter · X 划词助手</string>
+    <string name="x_service_description">在 X 中选中文字时显示悬浮卡片。开启自动翻译后，选词和原句会发送给你配置的模型服务商，可能包括私信内容并产生费用。输入框只在你点改写时发送选区，点替换后才修改草稿。不会代你发帖。</string>
+</resources>

@@ -49,7 +49,10 @@ fun Settings(vm: Assistant) {
             enabled = vm.ready, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = tile) {
             Text("保存设置")
         }
-        Hint("只在点击生成或查词时发送输入的文字和原句。Otter 不会读取周围屏幕内容，也不会代你发送回复。")
+        Hint("普通模式点击生成才发送文字。X 自动翻译模式会在选词后发送选词和原句。")
+        OutlinedButton({ vm.open(Page.Overlay) }, modifier = Modifier.fillMaxWidth()) {
+            Text("设置 X 划词悬浮窗")
+        }
         if (vm.config.key.isNotEmpty() || vm.settingsError.isNotBlank()) {
             TextButton({ vm.saveSettings(null) }, enabled = vm.ready) { Text("清除本机模型配置", color = palette.error) }
         }

@@ -1,5 +1,7 @@
 # <img src="extension/icons/icon48.png" width="36" alt=""> Otter · English reading and writing in Chrome
 
+[Android preview · Setup and build instructions (Chinese)](android/README.md)
+
 [中文版](README.md) · [Install](#install) · [Reading and review](#from-reading-to-review) · [Model access and rewriting](#model-access-and-rewriting) · [Backups](#backups-and-recovery) · [Build from source](#build-from-source)
 
 Select an English phrase, check its meaning in Simplified Chinese and save it with the sentence you found it in. Later, even a single word from that sentence can help you find it again.

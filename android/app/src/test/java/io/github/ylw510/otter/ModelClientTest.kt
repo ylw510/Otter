@@ -63,4 +63,32 @@ class ModelClientTest {
         assertEquals(Query(true, "go all out", "We go all out."), draft.query())
         assertEquals(Query(false, "go all out"), draft.copy(lookup = false).query())
     }
+
+    @Test fun refreshIsAuthenticatedAndFiltersNonChatModels() {
+        val stub = Stub(config.endpoint(), 200, """{"data":[
+            {"id":"gpt-4.1-mini"}, {"id":"gpt-4.1-mini "}, {"id":"gpt-5-mini"},
+            {"id":"gpt-image-1"}, {"id":"whisper-1"}, {"id":"gpt-foo","output_modalities":["audio"]},
+            {"id":37}, null
+        ]}""")
+        val client = ModelClient(RuntimeEnvironment.getApplication()) { url ->
+            assertEquals("https://api.openai.com/v1/models", url.toString())
+            stub
+        }
+        assertEquals(listOf("gpt-4.1-mini", "gpt-5-mini"), client.models(config.copy(model = "")))
+        assertEquals("GET", stub.requestMethod)
+        assertEquals("Bearer fake-test-token", stub.getRequestProperty("Authorization"))
+        assertFalse(stub.instanceFollowRedirects)
+        assertEquals(0, stub.sink.size())
+        assertTrue(stub.closed)
+    }
+
+    @Test fun customRefreshWorksWithoutModelAndRejectsMissingKey() {
+        val custom = Config(Provider.Custom, "https://example.org/api/chat/completions", key = "test")
+        val client = ModelClient(RuntimeEnvironment.getApplication()) { url ->
+            assertEquals("https://example.org/api/models", url.toString())
+            Stub(url, 200, """{"data":[{"id":"local/chat"}]}""")
+        }
+        assertEquals(listOf("local/chat"), client.models(custom))
+        assertThrows(IllegalArgumentException::class.java) { client.models(custom.copy(key = "")) }
+    }
 }

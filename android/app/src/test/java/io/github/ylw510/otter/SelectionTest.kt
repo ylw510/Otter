@@ -81,4 +81,68 @@ class SelectionTest {
             ui.onNodeWithText("搜索收藏").assertExists()
         }
     }
+
+    @Test fun dropdownSelectsPresetAndSupportsManualEntry() {
+        Robolectric.buildActivity(MainActivity::class.java).setup().use {
+            ui.onNodeWithContentDescription("设置").performClick()
+            ui.onNodeWithText("deepseek-flash").performClick()
+            ui.onNodeWithText("deepseek-v4-pro").performClick()
+            ui.onNodeWithText("deepseek-v4-pro").assertExists()
+            ui.onNodeWithText("OpenAI").performClick()
+            ui.onNodeWithText("gpt-4.1-mini").performClick()
+            ui.onNodeWithText("手动输入模型 ID").performClick()
+            ui.onNodeWithText("模型 ID").assertExists()
+            ui.onNodeWithText("刷新列表").assertExists()
+        }
+    }
+
+    @Test fun sharedTextOpensLookupWithoutSendingOrReplacing() {
+        for (action in listOf(Intent.ACTION_SEND, Intent.ACTION_TRANSLATE)) {
+            val request = Intent(action).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "everything")
+                .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false)
+            Robolectric.buildActivity(ProcessTextActivity::class.java, request).setup().use {
+                val vm = ViewModelProvider(it.get())[Assistant::class.java]
+                assertEquals(Query(true, "everything"), vm.draft.query())
+                assertFalse(vm.busy)
+                it.get().replace("ignored")
+                assertFalse(it.get().isFinishing)
+            }
+        }
+    }
+
+    @Test fun sharingOnlyPostUrlPromptsForText() {
+        val request = Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, "https://x.com/example/status/12345")
+        Robolectric.buildActivity(ProcessTextActivity::class.java, request).setup().use {
+            val vm = ViewModelProvider(it.get())[Assistant::class.java]
+            assertTrue(vm.draft.text.isEmpty())
+            assertTrue(vm.error.contains("链接"))
+        }
+    }
+
+    @Test fun clipboardSheetReadsOnceAndNeverAutoSubmits() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val clipboard = app.getSystemService(ClipboardManager::class.java)
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("selection", "They paid for everything."))
+        Robolectric.buildActivity(ClipboardActivity::class.java).setup().use {
+            val vm = ViewModelProvider(it.get())[Assistant::class.java]
+            it.get().onWindowFocusChanged(true)
+            assertEquals(Draft("They paid for everything.", lookup = true), vm.draft)
+            it.get().onWindowFocusChanged(false)
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("other", "Changed"))
+            it.get().onWindowFocusChanged(true)
+            assertEquals("They paid for everything.", vm.draft.text)
+            assertFalse(vm.busy)
+        }
+    }
+
+    @Test fun systemCanResolveTextHandlers() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        for (action in listOf(Intent.ACTION_PROCESS_TEXT, Intent.ACTION_SEND, Intent.ACTION_TRANSLATE)) {
+            val intent = Intent(action).setType("text/plain").setPackage(app.packageName)
+            val handler = app.packageManager.resolveActivity(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+            assertEquals(ProcessTextActivity::class.java.name, handler?.activityInfo?.name)
+            assertTrue(handler!!.activityInfo.exported)
+        }
+    }
 }

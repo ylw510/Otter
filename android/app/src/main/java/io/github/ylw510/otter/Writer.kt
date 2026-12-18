@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +48,7 @@ fun Field(value: String, label: String, placeholder: String, lines: Int = 1, onC
 fun Writer(vm: Assistant, copy: (String) -> Unit, replace: ((String) -> Unit)?) {
     val draft = vm.draft
     val focus = LocalFocusManager.current
+    val context = LocalContext.current
     val scroll = rememberScrollState()
     LaunchedEffect(vm.answers) { scroll.scrollTo(0) }
     Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(bottom = 28.dp),
@@ -79,6 +81,13 @@ fun Writer(vm: Assistant, copy: (String) -> Unit, replace: ((String) -> Unit)?) 
             }
             Hint("中文转英文或英文润色，一次生成四种写法。")
         }
+        if (draft.text.isBlank()) {
+            OutlinedButton({
+                val text = context.clipboardText()
+                if (text.isBlank()) android.widget.Toast.makeText(context, "请先复制文字", android.widget.Toast.LENGTH_SHORT).show()
+                else vm.edit(Draft(text, lookup = draft.lookup))
+            }, modifier = Modifier.fillMaxWidth(), shape = tile) { Text("粘贴剪贴板文字") }
+        }
         Problem(vm.error)
         val configure = vm.config.key.isEmpty()
         val action = when {
@@ -109,9 +118,11 @@ fun Writer(vm: Assistant, copy: (String) -> Unit, replace: ((String) -> Unit)?) 
             Surface(shape = tile, color = palette.primaryContainer) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("在其他应用里使用", color = palette.onPrimaryContainer, fontWeight = FontWeight.Bold)
-                    Text(if (draft.lookup) "选中英文原句 → 更多 → Otter，再点想查的词。"
-                    else "长按选中回复草稿 → 更多 → Otter。没有菜单时，把文字粘贴到这里。",
+                    Text("选中文字，点「更多 → Otter」或「分享 → Otter」。选中后不会自动弹出。",
                         color = palette.onPrimaryContainer, fontSize = 14.sp)
+                    Text("菜单里找不到？复制原句，下拉快捷设置，点「Otter 剪贴板查词」。只在点按后读取一次。",
+                        color = palette.onPrimaryContainer, fontSize = 14.sp)
+                    TextButton({ context.addLookupTile() }) { Text("添加快捷查词按钮") }
                     TextButton({ vm.edit(if (draft.lookup)
                         Draft("They go all out to make guests feel welcome.", true, "out")
                         else Draft("只是有点好奇，你是怎么学会中文的？")) }) { Text("填入示例  →") }

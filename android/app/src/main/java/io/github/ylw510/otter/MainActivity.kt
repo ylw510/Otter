@@ -36,19 +36,31 @@ class MainActivity : OtterActivity()
 class ProcessTextActivity : OtterActivity()
 
 abstract class OtterActivity : ComponentActivity() {
-    private val assistant by viewModels<Assistant>()
-    private val sheet get() = this is ProcessTextActivity
-    private val readOnly get() = !sheet || intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+    protected val assistant by viewModels<Assistant>()
+    private val sheet get() = this !is MainActivity
+    private val readOnly get() = this !is ProcessTextActivity || intent.action != Intent.ACTION_PROCESS_TEXT ||
+        intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (sheet && (intent.action != Intent.ACTION_PROCESS_TEXT || intent.type != "text/plain")) {
-            finish()
-            return
-        }
         enableEdgeToEdge()
-        val selection = if (sheet) intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString().orEmpty() else ""
-        assistant.initialize(selection, sheet && readOnly)
+        if (this is ProcessTextActivity) {
+            val translate = Build.VERSION.SDK_INT >= 29 && intent.action == Intent.ACTION_TRANSLATE
+            val extra = when {
+                intent.action == Intent.ACTION_PROCESS_TEXT -> Intent.EXTRA_PROCESS_TEXT
+                intent.action == Intent.ACTION_SEND || translate -> Intent.EXTRA_TEXT
+                else -> null
+            }
+            val validType = intent.type == "text/plain" || (translate && intent.type == null)
+            if (extra == null || !validType) {
+                finish()
+                return
+            }
+            val selection = intent.getCharSequenceExtra(extra)?.toString().orEmpty()
+            assistant.initialize(selection, readOnly || englishToken.matches(selection.trim()))
+        } else if (this is MainActivity) {
+            assistant.initialize("", false)
+        }
         setContent {
             val secure = assistant.page == Page.Settings
             DisposableEffect(secure) {

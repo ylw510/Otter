@@ -39,11 +39,11 @@ fun Settings(vm: Assistant) {
             }
             Hint("仅使用可信服务。更换地址后需要重新填写密钥。")
         }
-        Field(form.model, "模型名称", "支持 Chat Completions 的模型 ID") { form = form.copy(model = it) }
         OutlinedTextField(form.key, { form = form.copy(key = it) },
             label = { Text("API Key") }, modifier = Modifier.fillMaxWidth(),
             singleLine = true, visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), shape = tile)
+        ModelPicker(form) { form = form.copy(model = it) }
         Problem(vm.settingsError)
         Button({ vm.saveSettings(form.copy(base = form.base.trim(), key = form.key.trim(), model = form.model.trim())) },
             enabled = vm.ready, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = tile) {

@@ -40,7 +40,8 @@ class Assistant(app: Application) : AndroidViewModel(app) {
     private val client = ModelClient(app)
     private val db = Vocabulary(app)
     private var request: Job? = null
-    private var initialized = false
+    var initialized = false
+        private set
     var page by mutableStateOf(Page.Write)
         private set
     var config by mutableStateOf(Config())
@@ -73,10 +74,15 @@ class Assistant(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun initialize(text: String, readOnly: Boolean) {
+    fun initialize(text: String, lookup: Boolean) {
         if (initialized) return
         initialized = true
-        draft = Draft(text, lookup = readOnly)
+        if (lookup && Regex("https?://\\S+", RegexOption.IGNORE_CASE).matches(text.trim())) {
+            draft = Draft(lookup = true)
+            error = "只收到了链接。请复制帖子正文或原句，再粘贴查词。"
+        } else {
+            draft = Draft(text, lookup = lookup)
+        }
     }
 
     fun edit(next: Draft) {

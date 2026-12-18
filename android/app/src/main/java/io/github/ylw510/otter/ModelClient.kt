@@ -9,16 +9,16 @@ import java.net.SocketTimeoutException
 import java.io.IOException
 import javax.net.ssl.HttpsURLConnection
 
-enum class Provider(val label: String, val base: String, val defaultModel: String) {
-    DeepSeek("DeepSeek", "https://api.deepseek.com", "deepseek-flash"),
-    OpenAI("OpenAI", "https://api.openai.com/v1", "gpt-4.1-mini"),
-    Custom("自定义", "", "")
+enum class Provider(val label: String, val base: String, val models: List<String>) {
+    DeepSeek("DeepSeek", "https://api.deepseek.com", listOf("deepseek-flash", "deepseek-v4-pro")),
+    OpenAI("OpenAI", "https://api.openai.com/v1", listOf("gpt-4.1-mini", "gpt-5-mini", "gpt-4.1", "gpt-4o-mini")),
+    Custom("自定义", "", emptyList())
 }
 
 data class Config(
     val provider: Provider = Provider.DeepSeek,
     val base: String = provider.base,
-    val model: String = provider.defaultModel,
+    val model: String = provider.models.firstOrNull().orEmpty(),
     val key: String = ""
 ) {
     fun endpoint(): URL {
@@ -31,9 +31,9 @@ data class Config(
         return URL("$uri$suffix")
     }
 
-    fun validate() {
+    fun validate(requireModel: Boolean = true) {
         endpoint()
-        require(model.isNotBlank()) { "请填写模型名称" }
+        require(!requireModel || model.isNotBlank()) { "请填写模型名称" }
         require(key.matches(Regex("[!-~]+"))) { "请填写有效的 API Key" }
     }
 }
@@ -73,19 +73,56 @@ class ModelClient(
         val file = if (query.lookup) "explain.txt" else "rewrite.txt"
         val prompt = context.assets.open(file).bufferedReader().use { it.readText() }
         val payload = query.payload(config.model, prompt).toString().toByteArray()
-        val connection = connect(config.endpoint())
+        val response = exchange(config.endpoint(), config.key, payload)
+        return try {
+            query.parse(response)
+        } catch (_: Exception) {
+            throw ModelError("模型返回格式异常，请重试或更换支持 Chat Completions 的模型")
+        }
+    }
+
+    fun models(config: Config): List<String> {
+        config.validate(requireModel = false)
+        val url = URL(config.endpoint().toString().removeSuffix("/chat/completions") + "/models")
+        val response = exchange(url, config.key, null)
+        val data = runCatching { JSONObject(response).getJSONArray("data") }.getOrNull()
+            ?: throw ModelError("服务商未返回模型列表，可手动输入模型 ID")
+        val ids = sortedSetOf<String>()
+        val textFamily = Regex("^(ft:)?(gpt-|chatgpt-|o[1-9])")
+        val otherTasks = Regex("(^|-)(audio|realtime|transcribe|tts|image|codex|instruct|deep-research)(-|$)")
+        for (i in 0 until data.length()) {
+            val model = data.optJSONObject(i) ?: continue
+            val id = (model.opt("id") as? String)?.trim() ?: continue
+            if (id.isBlank()) continue
+            if (config.provider == Provider.OpenAI &&
+                (!textFamily.containsMatchIn(id) || otherTasks.containsMatchIn(id))) continue
+            val supportsText = listOf("input_modalities", "output_modalities").all { key ->
+                val modes = model.optJSONArray(key)
+                modes == null || (0 until modes.length()).any { modes.optString(it) == "text" }
+            }
+            if (supportsText) ids.add(id)
+        }
+        if (ids.isEmpty()) throw ModelError("未找到文本模型，可手动输入模型 ID")
+        return ids.toList()
+    }
+
+    private fun exchange(url: URL, key: String, payload: ByteArray?): String {
+        val connection = connect(url)
         try {
             connection.apply {
                 instanceFollowRedirects = false
                 connectTimeout = 15000
                 readTimeout = 45000
-                requestMethod = "POST"
-                doOutput = true
-                setFixedLengthStreamingMode(payload.size)
-                setRequestProperty("Authorization", "Bearer " + config.key)
-                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                useCaches = false
+                requestMethod = if (payload == null) "GET" else "POST"
+                setRequestProperty("Authorization", "Bearer " + key)
+                if (payload != null) {
+                    doOutput = true
+                    setFixedLengthStreamingMode(payload.size)
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    outputStream.use { it.write(payload) }
+                }
             }
-            connection.outputStream.use { it.write(payload) }
             when (val status = connection.responseCode) {
                 in 200..299 -> Unit
                 401, 403 -> throw ModelError("请检查 API Key 及模型访问权限（$status）")
@@ -93,7 +130,7 @@ class ModelClient(
                 429 -> throw ModelError("请求受限，请检查额度或稍后再试（429）")
                 else -> throw ModelError("请求失败（$status），请检查模型名称和服务地址")
             }
-            val response = connection.inputStream.bufferedReader().use { reader ->
+            return connection.inputStream.bufferedReader().use { reader ->
                 val buffer = CharArray(8192)
                 buildString {
                     while (true) {
@@ -103,11 +140,6 @@ class ModelClient(
                         append(buffer, 0, n)
                     }
                 }
-            }
-            return try {
-                query.parse(response)
-            } catch (_: Exception) {
-                throw ModelError("模型返回格式异常，请重试或更换支持 Chat Completions 的模型")
             }
         } catch (_: SocketTimeoutException) {
             throw ModelError("连接超时，请稍后再试")

@@ -1,7 +1,13 @@
 export type TranslationMode = 'browser' | 'direct'
 export type ContentPreferences = { translationMode: TranslationMode; hoverTranslateEnabled: boolean }
 
+export type Mastery = 'new' | 'learning' | 'mastered'
+export type SetMasteryRequest = { id: string; mastery: Mastery; review?: boolean }
+export type HighlightTerm = { word: string; mastery: Exclude<Mastery, 'mastered'> }
+
 export type Word = {
+  mastery: Mastery
+  reviewed_on?: string
   id: string
   word: string
   sentence?: string
@@ -59,6 +65,8 @@ type MessageType =
   | 'REWRITE_TEXT'
   | 'EXPLAIN_TEXT'
   | 'GET_WORDS'
+  | 'GET_HIGHLIGHTS'
+  | 'SET_MASTERY'
 
 export type Message<T = unknown> = {
   type: MessageType

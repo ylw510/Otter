@@ -4,6 +4,7 @@ import type { Word } from '../../types'
 import { appendReturnHighlightUrl } from '../../utils/appendReturnHighlightUrl'
 import { deleteWord, updateWord } from '../../utils/storage'
 import { wordMeaning } from '../../utils/wordMeaning'
+import { MasterySelect } from './Mastery'
 import { SpeakButton } from './SpeakButton'
 import { Phonetic } from './Phonetic'
 
@@ -80,7 +81,10 @@ export function WordCard({ word }: Props) {
           </div>
         )}
       </div>
-      <Phonetic key={word.word} text={word.word} />
+      <div className="mt-1 flex items-center justify-between gap-2">
+        <Phonetic key={word.word} text={word.word} />
+        {mode === 'view' && <MasterySelect word={word} />}
+      </div>
       {mode === 'delete' && (
         <div className="my-2 rounded-lg bg-otter-danger/5 p-2 text-xs"
           role="group" aria-label={`删除收藏「${word.word}」`}

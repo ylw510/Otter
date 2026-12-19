@@ -35,6 +35,13 @@ Click the Otter toolbar icon to open 我的词汇 (My vocabulary).
   <img src="docs/screenshots/settings.png" width="390" alt="Settings with on-device translation selected, hover translation enabled and the backup link below">
 </p>
 
+### Reading highlights and daily review
+
+- **Read.** On regular web pages, orange marks new terms and blue marks terms in progress. Matching ignores case and handles phrases across inline formatting. Otter limits highlights to 200 per page and skips code and editable fields. Disable highlighting globally or on the current site under Settings, then save.
+- **Track progress.** Select 生词 (New), 学习中 (Learning) or 已掌握 (Mastered) on each card. Filter below the search field. Cards for different contexts have independent levels. New takes precedence over Learning. Highlighting stops once all cards for the term are mastered.
+- **Review.** Click 今日复习 beside My vocabulary. Recall the meaning from the term and sentence, then select 显示释义 to reveal it. 不认识 (Forgot), 模糊 (Unsure) and 认识 (Know) set the level to New, Learning and Mastered respectively. Each rating saves immediately.
+- Review up to 10 cards per local calendar day. Unreviewed cards come first, then the least recently reviewed. Mastered cards leave the queue. You can change levels manually at any time without recording a review.
+
 ## Model access and rewriting
 
 Use a model when you need an explanation tailored to a sentence or want to compare several ways to phrase an idea.
@@ -86,7 +93,7 @@ Otter stores vocabulary in SQLite WASM on the current browser profile’s privat
 - Otter checks for changes when you enable automatic backups, at browser startup and hourly while Chrome is running. Each profile rotates through `otter-1.db` to `otter-7.db` under its own `Otter/auto-xxxxxxxx/` folder. Manual exports are separate.
 - Confirm the download if prompted. The backup page shows the latest successful backup time and filename.
 - Files include words, meanings, sentences and source URLs. They are unencrypted and exclude your API key. Keep a copy on another trusted device. Restore only databases exported by Otter. Failed imports leave your current vocabulary intact.
-- This version starts with an empty database and does not migrate older entries.
+- Otter upgrades v1 SQLite databases on first use and accepts v1 backups. Existing cards start as New. New backups include mastery and the last review date and require the updated extension. Export a backup before upgrading.
 
 </details>
 

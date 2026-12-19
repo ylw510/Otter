@@ -1,8 +1,8 @@
 import { cachedExplanation, trimExplanationCache } from './explanationCache'
 import { handleTranslation } from './translation'
 import { contentPreferences, loadAppConfig } from '../config/appConfig'
-import { notifyWordsChanged } from './wordsChanged'
-import type { DeleteWordRequest, Message, SaveWordRequest, UpdateWordRequest } from '../types'
+import { notifyHighlightsChanged, notifyWordsChanged } from './wordsChanged'
+import type { SetMasteryRequest, DeleteWordRequest, Message, SaveWordRequest, UpdateWordRequest } from '../types'
 import type { BackupCommand } from '../db/backup'
 import { handleBackup, registerBackups } from './backup'
 import { database, saveVocabulary } from './database'
@@ -13,6 +13,9 @@ registerBackups()
 
 chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area !== 'local' || !Object.values(STORAGE_KEYS).some(key => key in changes)) return
+  if (STORAGE_KEYS.highlightEnabled in changes || STORAGE_KEYS.excludedHosts in changes) {
+    void notifyHighlightsChanged()
+  }
   if (STORAGE_KEYS.cache in changes) void trimExplanationCache()
   const payload = contentPreferences(await loadAppConfig())
   for (const tab of await chrome.tabs.query({})) {
@@ -53,6 +56,18 @@ async function handleMessage(message: Message | BackupCommand, sender: chrome.ru
       const id = await database({ type: 'DELETE_WORD', payload: message.payload as DeleteWordRequest })
       notifyWordsChanged()
       return id
+    }
+    case 'SET_MASTERY': {
+      if (!extensionPage) throw new Error('仅允许在扩展内修改掌握程度')
+      const word = await database({ type: 'SET_MASTERY', payload: message.payload as SetMasteryRequest })
+      notifyWordsChanged()
+      return word
+    }
+    case 'GET_HIGHLIGHTS': {
+      if (!sender.tab || sender.tab.incognito || !sender.url || !/^https?:\/\//i.test(sender.url)) return []
+      const config = await loadAppConfig()
+      if (!config.highlightEnabled || config.excludedHosts.includes(new URL(sender.url).hostname)) return []
+      return database({ type: 'GET_HIGHLIGHTS' })
     }
     case 'GET_WORDS':
       if (!extensionPage) throw new Error('仅允许在扩展内查看词库')

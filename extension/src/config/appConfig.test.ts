@@ -64,3 +64,14 @@ it('enables automatic saves for existing settings and remembers an opt-out', asy
   await saveAppConfig({ ...cfg, autoSaveOnExplain: false })
   expect((await loadAppConfig()).autoSaveOnExplain).toBe(false)
 })
+
+it('defaults to local highlights and stores exceptions without sending them to tabs', async () => {
+  storage()
+  const cfg = await loadAppConfig()
+  expect(cfg.highlightEnabled).toBe(true)
+  expect(cfg.excludedHosts).toEqual([])
+  await saveAppConfig({ ...cfg, highlightEnabled: false, excludedHosts: ['example.org'] })
+  const loaded = await loadAppConfig()
+  expect(loaded).toMatchObject({ highlightEnabled: false, excludedHosts: ['example.org'] })
+  expect(contentPreferences(loaded)).not.toHaveProperty('excludedHosts')
+})

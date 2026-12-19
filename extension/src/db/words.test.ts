@@ -1,5 +1,5 @@
 import sqlite3InitModule, { type Database, type Sqlite3Static } from '@sqlite.org/sqlite-wasm'
-import { afterEach, beforeAll, expect, it } from 'vitest'
+import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { openWords } from './words'
 
 let sqlite: Sqlite3Static
@@ -132,4 +132,100 @@ it('deletes only the selected card and updates the backup revision on success', 
   expect(words.list()).toEqual([])
   expect(words.info().revision).not.toBe(after)
   expect(words.create(input).id).not.toBe(first.id)
+})
+
+it('upgrades the v1 database in place and accepts its original read-only backups', () => {
+  const db = new sqlite.oo1.DB(':memory:')
+  connections.push(db)
+  db.exec(`
+      PRAGMA application_id=0x4f545452;
+      PRAGMA user_version=1;
+      CREATE TABLE words (
+        id TEXT PRIMARY KEY, word TEXT NOT NULL, sentence TEXT, translation TEXT,
+        explanation TEXT, source_url TEXT, source_site TEXT, source_title TEXT, created_at INTEGER NOT NULL
+      ) STRICT;
+      CREATE INDEX words_created ON words(created_at DESC, id DESC);
+      CREATE TABLE meta(revision TEXT NOT NULL) STRICT;
+      INSERT INTO meta VALUES ('v1');
+      INSERT INTO words(id,word,translation,created_at) VALUES('old','paws','爪子',42);
+  `)
+  const backup = sqlite.capi.sqlite3_js_db_export(db)
+  const upgraded = openWords(sqlite, db)
+  expect(db.selectValue('PRAGMA user_version')).toBe(2)
+  expect(upgraded.list()).toEqual([{ id: 'old', word: 'paws', translation: '爪子', created_at: 42, mastery: 'new' }])
+  const copy = setup().words
+  expect(copy.restore(backup, 'replace')).toEqual({ imported: 1, skipped: 0 })
+  expect(copy.list()).toEqual(upgraded.list())
+  upgraded.setMastery({ id: 'old', mastery: 'learning' })
+  expect(upgraded.restore(backup, 'merge').skipped).toBe(1)
+  expect(upgraded.list()[0].mastery).toBe('learning')
+})
+
+it('keeps private fields out of highlights and tracks each context separately', () => {
+  const { words, db } = setup()
+  const a = words.create(input)
+  const b = words.create({ ...input, sentence: 'Another example' })
+  const revision = words.info().revision
+  expect(words.highlights()).toEqual([{ word: input.word, mastery: 'new' }])
+  words.setMastery({ id: a.id, mastery: 'mastered' })
+  expect(words.info().revision).not.toBe(revision)
+  expect(words.create(input).mastery).toBe('mastered')
+  expect(words.highlights()).toEqual([{ word: input.word, mastery: 'new' }])
+  const rated = words.setMastery({ id: b.id, mastery: 'learning', review: true })
+  expect(rated.reviewed_on).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  expect(openWords(sqlite, db).list()).toContainEqual(rated)
+  expect(words.highlights()).toEqual([{ word: input.word, mastery: 'learning' }])
+  const copy = setup().words
+  copy.restore(words.snapshot().data, 'replace')
+  expect(copy.list()).toEqual(words.list())
+  expect(copy.setMastery({ id: b.id, mastery: 'mastered' }).reviewed_on).toBe(rated.reviewed_on)
+  expect(copy.highlights()).toEqual([])
+})
+
+it('rejects duplicate ratings and invalid changes without updating the revision', () => {
+  const { words } = setup()
+  const { id } = words.create(input)
+  words.setMastery({ id, mastery: 'new', review: true })
+  const revision = words.info().revision
+  expect(() => words.setMastery({ id, mastery: 'mastered', review: true })).toThrow('已复习')
+  expect(() => words.setMastery({ id, mastery: 'invalid' as never })).toThrow('无效')
+  expect(() => words.setMastery({ id: 'missing', mastery: 'learning' })).toThrow('不存在')
+  expect(words.info().revision).toBe(revision)
+  expect(words.list()[0].mastery).toBe('new')
+})
+
+it('enforces the daily limit inside SQLite even across separately opened sessions', () => {
+  const { words, db } = setup()
+  for (let i = 0; i < 10; i++) {
+    const { id } = words.create({ ...input, word: 'word' + i })
+    words.setMastery({ id, mastery: 'mastered', review: true })
+  }
+  const { id } = words.create(input)
+  expect(() => openWords(sqlite, db).setMastery({ id, mastery: 'learning', review: true })).toThrow('已完成')
+  expect(words.setMastery({ id, mastery: 'learning' }).reviewed_on).toBeUndefined()
+})
+
+it('rejects a malformed review date without replacing local cards', () => {
+  const { words, db } = setup()
+  words.create(input)
+  db.exec("UPDATE words SET reviewed_on='2026-02-31'")
+  const copy = setup().words
+  const saved = copy.create(input)
+  expect(() => copy.restore(words.snapshot().data, 'replace')).toThrow('复习日期')
+  expect(copy.list()).toEqual([saved])
+})
+
+it('makes an unmastered card eligible again at local midnight after reopening', () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 59))
+    const { words, db } = setup()
+    const { id } = words.create(input)
+    const rating = { id, mastery: 'learning', review: true } as const
+    expect(words.setMastery(rating).reviewed_on).toBe('2026-12-31')
+    vi.setSystemTime(new Date(2027, 0, 1, 0, 0, 0))
+    expect(openWords(sqlite, db).setMastery(rating).reviewed_on).toBe('2027-01-01')
+  } finally {
+    vi.useRealTimers()
+  }
 })

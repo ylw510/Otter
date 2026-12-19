@@ -5,7 +5,7 @@ import { providerDefaults } from '../config/direct'
 import { handleTranslation } from './translation'
 
 const cfg: AppConfig = {
-  cache: defaultCache,
+  cache: defaultCache, highlightEnabled: true, excludedHosts: [],
   autoSaveOnExplain: true,
   translationMode: 'direct',
   direct: { ...providerDefaults('deepseek'), apiKey: 'model-key' },

@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Icon } from '../../Icon'
 import readingOtter from '../../assets/reading-otter.svg'
 import { wordMeaning } from '../../utils/wordMeaning'
-import type { Word } from '../../types'
+import { dailyReview, levelNames, levels, localDay } from '../../learning'
+import { DailyReview } from './DailyReview'
+import type { Mastery, Word } from '../../types'
 import { getWords } from '../../utils/storage'
 import { WordCard } from '../components/WordCard'
 
@@ -12,11 +14,27 @@ export function WordList() {
 
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<Mastery | 'all'>('all')
+  const [reviewing, setReviewing] = useState(false)
+  const [day, setDay] = useState(() => localDay())
   const [oldestFirst, setOldestFirst] = useState(false)
+
+  const plan = useMemo(() => dailyReview(words, day), [words, day])
+
+  useEffect(() => {
+    const update = () => setDay(localDay())
+    const timer = window.setInterval(update, 30_000)
+    window.addEventListener('focus', update)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', update)
+    }
+  }, [])
 
   const reload = useCallback(async () => {
     try {
       setWords(await getWords())
+      setDay(localDay())
       setError('')
     } catch (e) {
       setError(e instanceof Error ? e.message : '读取词库失败')
@@ -81,13 +99,12 @@ export function WordList() {
     )
   }
 
+  if (reviewing) return <DailyReview key={day} plan={plan} onBack={() => setReviewing(false)} />
+
   const search = query.trim().toLowerCase()
-  const matches = search
-    ? words.filter((w) =>
-        [w.word, wordMeaning(w), w.sentence, w.source_title, w.source_site]
-          .some((value) => value?.toLowerCase().includes(search)),
-      )
-    : words
+  const matches = words.filter(w => (filter === 'all' || w.mastery === filter) &&
+    (!search || [w.word, wordMeaning(w), w.sentence, w.source_title, w.source_site]
+      .some(value => value?.toLowerCase().includes(search))))
   const results = oldestFirst ? [...matches].reverse() : matches
 
   return (
@@ -97,17 +114,13 @@ export function WordList() {
           <h2 className="flex items-center gap-2 text-lg font-bold">
             我的词汇
             <span aria-live="polite" className="rounded-full bg-otter-tint px-2 text-xs/5 font-semibold text-otter-accent">
-              {search ? `${results.length} / ${words.length}` : words.length}
+              {search || filter !== 'all' ? `${results.length} / ${words.length}` : words.length}
             </span>
           </h2>
-          <button
-            type="button"
-            onClick={() => setOldestFirst(!oldestFirst)}
-            className="flex items-center gap-1.5 rounded-lg py-1 text-xs text-otter-muted hover:text-otter-accent"
-            title="切换收藏时间排序"
-          >
-            <span className={oldestFirst ? '-scale-y-100' : ''}><Icon name="sort" size={16} /></span>
-            {oldestFirst ? '最早收藏' : '最新收藏'}
+          <button type="button" onClick={() => setReviewing(true)}
+            className="flex items-center gap-1.5 rounded-lg bg-otter-tint px-2.5 py-2 text-xs font-semibold text-otter-accent hover:bg-indigo-100">
+            <Icon name={plan.next ? 'review' : 'check'} size={16} />
+            今日复习 <span>{plan.done}/{plan.total}</span>
           </button>
         </div>
         <div className="relative">
@@ -115,7 +128,21 @@ export function WordList() {
             <Icon name="search" />
           </span>
           <input type="search" aria-label="搜索词汇" placeholder="搜索单词、释义、原句或来源"
-            className="field pl-10" value={query} onChange={(e) => setQuery(e.target.value)} />
+            className="field pr-11 pl-10" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <button type="button" onClick={() => setOldestFirst(!oldestFirst)}
+            className="absolute top-1/2 right-1.5 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-otter-muted hover:bg-otter-tint hover:text-otter-accent"
+            aria-label={oldestFirst ? '最早收藏' : '最新收藏'} title={oldestFirst ? '最早收藏优先，点击切换' : '最新收藏优先，点击切换'}>
+            <span className={oldestFirst ? '-scale-y-100' : ''}><Icon name="sort" size={17} /></span>
+          </button>
+        </div>
+        <div className="mt-2.5 flex justify-between gap-1" role="group" aria-label="按掌握程度筛选">
+          {(['all', ...levels] as const).map(level => (
+            <button type="button" key={level} aria-pressed={filter === level}
+              onClick={() => setFilter(level)}
+              className="flex-1 whitespace-nowrap rounded-lg px-1 py-1.5 text-xs font-medium text-otter-muted hover:bg-otter-tint aria-pressed:bg-otter-accent aria-pressed:text-white">
+              {level === 'all' ? '全部' : levelNames[level]}
+            </button>
+          ))}
         </div>
       </div>
       {results.length ? (
@@ -129,8 +156,8 @@ export function WordList() {
       ) : (
         <div className="py-12 text-center">
           <p className="font-semibold">没有找到匹配的词汇</p>
-          <button className="mt-2 text-otter-accent hover:underline" onClick={() => setQuery('')}>
-            清空搜索
+          <button className="mt-2 text-otter-accent hover:underline" onClick={() => { setQuery(''); setFilter('all') }}>
+            {filter === 'all' ? '清空搜索' : '清空筛选'}
           </button>
         </div>
       )}

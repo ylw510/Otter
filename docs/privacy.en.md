@@ -10,6 +10,10 @@
 - For DeepSeek, clicking 查询 API 余额 (Check API balance) sends the saved key to the official DeepSeek balance endpoint. This check sends no page content. Results appear only in Settings and are never stored or backed up.
 - API keys are stored unencrypted in local extension settings. Access is restricted to trusted extension contexts. Switching modes retains the key. To remove it, clear the key field, choose browser mode and save.
 
+## Highlights and reviews
+
+Highlights are enabled by default on regular HTTP and HTTPS pages. Content scripts match unmastered terms and levels locally. Highlighting sends no page content to a model. Sites may detect which text is highlighted. Disable this feature globally or per host in Settings. Excluded hostnames stay in local settings. Private windows skip vocabulary highlights. Database backups include mastery levels and the last review date.
+
 ## Storage and downloads
 
 By default, clicking Explain in a regular window saves the selection, sentence, explanation, page title and source URL to the local vocabulary database on success, including cache hits. Hover previews skip automatic saving. Turn off 解释后自动收藏 under 设置 → 模型直连 to opt out. Clearing the cache leaves saved vocabulary intact.

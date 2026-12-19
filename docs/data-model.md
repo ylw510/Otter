@@ -4,7 +4,9 @@
 
 扩展使用 SQLite WASM 和 OPFS。数据库逻辑路径为 `/otter.db`。请通过「数据与备份」获得标准的单文件 SQLite 快照。OPFS 内部的文件由 SQLite 管理，不能直接当作备份。
 
-表结构和校验逻辑见 [words.ts](../extension/src/db/words.ts)。文件的 `application_id` 为 `0x4f545452`（OTTR），`user_version` 为 1。
+表结构和校验逻辑见 [words.ts](../extension/src/db/words.ts)。文件的 `application_id` 为 `0x4f545452`（OTTR），`user_version` 为 2。第 1 版 SQLite 词库会在事务中自动升级。导入第 1 版备份时校验旧表结构，原文件保持只读。
+
+- `words.mastery` 取值为 `new`（默认）、`learning`、`mastered`。`reviewed_on` 为最近一次自评的本地日历日期（YYYY-MM-DD），从未自评时为空。
 
 - `words` 存储 UUID、词条、原句、释义、解释、来源 URL、站点、标题及毫秒时间戳。索引按 `created_at` 和 `id` 降序排列。
 - `meta` 记录当前词库版本标记。每次成功修改都会更新该标记。

@@ -101,9 +101,6 @@ export function Backup() {
             <Icon name="download" /> 导出 .db
           </button>
         </div>
-        <p className="text-xs leading-5 text-otter-muted">
-          数据库包含单词、释义、原句和来源，不含 API Key。文件未加密，请妥善保管。
-        </p>
         <p className="border-t border-otter-border pt-3 text-xs text-otter-muted">
           上次手动导出 · {time(state?.lastExport)}
         </p>

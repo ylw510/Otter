@@ -1,31 +1,34 @@
 import { useState } from 'react'
+import type { Grade } from 'ts-fsrs'
 import { Icon } from '../../Icon'
-import { dailyLimit, levelNames, levels, type dailyReview } from '../../learning'
-import type { Mastery, Word } from '../../types'
-import { setMastery } from '../../utils/storage'
+import { levelNames, type dailyReview } from '../../learning'
+import { gradeLabels, preview } from '../../schedule'
+import type { Word } from '../../types'
+import { rateReview } from '../../utils/storage'
 import { wordMeaning } from '../../utils/wordMeaning'
 import { Phonetic } from '../components/Phonetic'
 import { SpeakButton } from '../components/SpeakButton'
 
-const answers = { new: '不认识', learning: '模糊', mastered: '认识' }
 const colors = {
-  new: 'text-amber-900 bg-amber-50 hover:bg-amber-100',
-  learning: 'text-blue-800 bg-blue-50 hover:bg-blue-100',
-  mastered: 'text-emerald-800 bg-emerald-50 hover:bg-emerald-100',
+  1: 'text-rose-800 bg-rose-50 hover:bg-rose-100',
+  2: 'text-amber-900 bg-amber-50 hover:bg-amber-100',
+  3: 'text-blue-800 bg-blue-50 hover:bg-blue-100',
+  4: 'text-emerald-800 bg-emerald-50 hover:bg-emerald-100',
 }
 
-function RecallCard({ word }: { word: Word }) {
+function RecallCard({ word, day, now }: { word: Word; day: string; now: number }) {
   const [revealed, setRevealed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const meaning = wordMeaning(word)
 
-  async function rate(mastery: Mastery) {
+  async function submit(grade: Grade) {
+    if (busy) return
     setBusy(true)
     setError('')
     try {
-      await setMastery({ id: word.id, mastery, review: true })
-      // WORDS_CHANGED replaces this card with the next one after the transaction.
+      await rateReview({ id: word.id, grade, day, reps: word.schedule?.reps ?? 0 })
+      // WORDS_CHANGED refreshes the queue after the SQLite transaction commits.
     } catch (e) {
       setError(e instanceof Error ? e.message : '保存复习进度失败')
       setBusy(false)
@@ -36,7 +39,9 @@ function RecallCard({ word }: { word: Word }) {
     <article className="panel flex min-h-0 flex-col [overflow-wrap:anywhere]">
       <div className="overflow-y-auto px-1 pb-3 [scrollbar-width:thin]">
         <div className="flex flex-col items-center gap-1 py-4">
-          <span className="text-xs font-medium text-otter-muted">{levelNames[word.mastery]}</span>
+          <span className="text-xs font-medium text-otter-muted">
+            {word.priority ? '填空错题 · 重点复习' : levelNames[word.mastery]}
+          </span>
           <div className="flex items-center justify-center gap-2">
             <h3 lang="en" className="text-center text-2xl font-bold">{word.word}</h3>
             <SpeakButton text={word.word} />
@@ -52,13 +57,16 @@ function RecallCard({ word }: { word: Word }) {
       </div>
       {error && <p role="alert" className="mb-2 text-xs text-otter-danger">{error}</p>}
       {revealed ? (
-        <div className="grid grid-cols-3 gap-2 border-t border-otter-border pt-3">
-          {levels.map(level => (
-            <button key={level} type="button" disabled={busy}
-              className={`rounded-xl py-2 font-semibold ${colors[level]}`} onClick={() => void rate(level)}>
-              {answers[level]}<span className="mt-0.5 block text-[11px] font-normal">{levelNames[level]}</span>
-            </button>
-          ))}
+        <div className="border-t border-otter-border pt-3">
+          <p className="mb-2 text-center text-xs text-otter-muted">回忆得怎么样？ · FSRS 预计间隔</p>
+          <div className="grid grid-cols-4 gap-1.5">
+            {preview(word, now).map(({ grade, interval }) => (
+              <button key={grade} type="button" disabled={busy}
+                className={`rounded-xl py-2 font-semibold ${colors[grade]}`} onClick={() => void submit(grade)}>
+                {gradeLabels[grade]}<span className="mt-0.5 block text-[11px] font-normal">{interval}</span>
+              </button>
+            ))}
+          </div>
         </div>
       ) : (
         <button type="button" className="primary py-2.5" onClick={() => setRevealed(true)}>显示释义</button>
@@ -67,9 +75,15 @@ function RecallCard({ word }: { word: Word }) {
   )
 }
 
-type Props = { plan: ReturnType<typeof dailyReview>; onBack: () => void }
+type Props = {
+  plan: ReturnType<typeof dailyReview>
+  day: string
+  now: number
+  onBack: () => void
+  practice: () => void
+}
 
-export function DailyReview({ plan: { done, total, next }, onBack }: Props) {
+export function DailyReview({ plan: { done, total, next, nextDue, remaining }, day, now, onBack, practice }: Props) {
   return (
     <section className="flex max-h-[524px] flex-col gap-3 p-4">
       <div className="flex items-center justify-between">
@@ -83,19 +97,21 @@ export function DailyReview({ plan: { done, total, next }, onBack }: Props) {
         max={total || 1} value={done} />
       {next ? (
         <>
-          <RecallCard key={next.id} word={next} />
-          <p className="text-center text-xs text-otter-muted">每天最多 {dailyLimit} 张，答题后自动保存进度</p>
+          <RecallCard key={next.id} word={next} day={day} now={now} />
+          <p className="text-center text-xs text-otter-muted">当前待复习 {remaining} 张 · 同日重练不重复计数</p>
         </>
       ) : (
         <div className="panel py-9 text-center" role="status">
           <div className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-otter-tint text-otter-accent">
             <Icon name="check" size={26} />
           </div>
-          <h3 className="text-lg font-bold">{done ? '今日复习完成' : '所有词卡都已掌握'}</h3>
+          <h3 className="text-lg font-bold">{done ? '本轮复习完成' : '当前没有到期词卡'}</h3>
           <p className="mt-2 text-otter-muted">
-            {done ? `今天已复习 ${done} 张词卡，明天再来吧。` : '新收藏的词卡会出现在这里。'}
+            {Number.isFinite(nextDue) ? '下次复习 · ' + new Date(nextDue).toLocaleString('zh-CN', {
+              month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit',
+            }) : '可以在设置中开启已掌握词汇的低频复习。'}
           </p>
-          <button type="button" onClick={onBack} className="primary mt-5">返回词库</button>
+          <button type="button" onClick={practice} className="primary mt-5">原句填空</button>
         </div>
       )}
     </section>

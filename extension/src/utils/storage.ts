@@ -1,7 +1,9 @@
-import type { SetMasteryRequest, SaveWordRequest, Word } from '../types'
+import type { Activity, ReviewRequest, PracticeRequest, SetMasteryRequest, SaveWordRequest, Word } from '../types'
 import type { DbCommand } from '../db/protocol'
 
-type WordCommand = Extract<DbCommand, { type: 'GET_WORDS' | 'SAVE_WORD' | 'UPDATE_WORD' | 'DELETE_WORD' | 'SET_MASTERY' }>
+type WordCommand = Extract<DbCommand, { type: 'GET_WORDS' | 'SAVE_WORD' | 'UPDATE_WORD' | 'DELETE_WORD' | 'SET_MASTERY' | 'GET_ACTIVITY' }>
+  | { type: 'RATE_REVIEW'; payload: ReviewRequest }
+  | { type: 'CHECK_PRACTICE'; payload: PracticeRequest }
 const RELOAD = '扩展已重新加载，请刷新本页面后再试（Extension context invalidated）。'
 
 async function request(command: WordCommand): Promise<unknown> {
@@ -28,7 +30,7 @@ async function request(command: WordCommand): Promise<unknown> {
   }
 }
 
-async function writeWord(command: Extract<WordCommand, { type: 'SAVE_WORD' | 'UPDATE_WORD' | 'SET_MASTERY' }>): Promise<Word> {
+async function writeWord(command: Extract<WordCommand, { type: 'RATE_REVIEW' | 'CHECK_PRACTICE' | 'SAVE_WORD' | 'UPDATE_WORD' | 'SET_MASTERY' }>): Promise<Word> {
   const result = await request(command)
   if (!result || typeof result !== 'object' ||
       !('id' in result) || typeof result.id !== 'string' || !result.id ||
@@ -38,12 +40,26 @@ async function writeWord(command: Extract<WordCommand, { type: 'SAVE_WORD' | 'UP
   return result as Word
 }
 
-export function saveWord(payload: SaveWordRequest) {
+export function saveWord(payload: SaveWordRequest): Promise<Pick<Word, 'id' | 'word'>> {
   return writeWord({ type: 'SAVE_WORD', payload })
 }
 
 export function updateWord(id: string, translation: string) {
   return writeWord({ type: 'UPDATE_WORD', payload: { id, translation } })
+}
+
+export function rateReview(payload: ReviewRequest) {
+  return writeWord({ type: 'RATE_REVIEW', payload })
+}
+
+export function checkPractice(payload: PracticeRequest) {
+  return writeWord({ type: 'CHECK_PRACTICE', payload })
+}
+
+export async function getActivity(): Promise<Activity[]> {
+  const activity = await request({ type: 'GET_ACTIVITY' })
+  if (!Array.isArray(activity)) throw new Error('读取学习记录失败')
+  return activity
 }
 
 export function setMastery(payload: SetMasteryRequest) {

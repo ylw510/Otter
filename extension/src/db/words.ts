@@ -1,20 +1,25 @@
 import type { Database, Sqlite3Static, SqlValue } from '@sqlite.org/sqlite-wasm'
-import { dailyLimit, isMastery, localDay } from '../learning'
+import { defaultStudy, dueAt, isMastery, localDay, validLimit } from '../learning'
+import { rate, validSchedule } from '../schedule'
 import { wordMeaning } from '../utils/wordMeaning'
-import type { HighlightAction, HighlightCard, HighlightTerm, SetMasteryRequest, Word, SaveWordRequest, UpdateWordRequest } from '../types'
+import type {
+  Activity, HighlightAction, HighlightCard, HighlightTerm, PracticeRequest, ReviewRequest,
+  SaveWordRequest, SetMasteryRequest, StudySettings, UpdateWordRequest, Word,
+} from '../types'
 import type { DatabaseInfo, ImportMode, ImportResult } from './protocol'
 
 const APP_ID = 0x4f545452 // OTTR
-const VERSION = 3
+const VERSION = 4
 const ORIGINAL_COLUMNS = 'id, word, sentence, translation, explanation, source_url, source_site, source_title, created_at'
 const V2_COLUMNS = `${ORIGINAL_COLUMNS}, mastery, reviewed_on`
-const COLUMNS = `${V2_COLUMNS}, encounters`
-const INSERT = `INSERT INTO words (${COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`
+const V3_COLUMNS = `${V2_COLUMNS}, encounters`
+const COLUMNS = `${V3_COLUMNS}, schedule, practiced_on, priority`
+const INSERT = `INSERT INTO words (${COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
 const CHANGE = 'UPDATE meta SET revision = lower(hex(randomblob(16)))'
 
 function checkVersion(db: Database) {
   const version = db.selectValue('PRAGMA user_version')
-  if (db.selectValue('PRAGMA application_id') !== APP_ID || (version !== 1 && version !== 2 && version !== VERSION)) {
+  if (db.selectValue('PRAGMA application_id') !== APP_ID || (version !== 1 && version !== 2 && version !== 3 && version !== VERSION)) {
     throw new Error('请选择当前版本的 Otter 数据库文件')
   }
   return version
@@ -24,9 +29,25 @@ function schema(db: Database) {
   return JSON.stringify(db.selectArrays('SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY name'))
 }
 
+function validDay(day: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) && localDay(new Date(day + 'T12:00:00')) === day
+}
+
 function asWord(row: Record<string, SqlValue>): Word {
   // STRICT tables enforce column types. Omit nullable fields in extension messages.
-  return Object.fromEntries(Object.entries(row).filter(([, value]) => value !== null)) as Word
+  const { schedule, priority, ...fields } = row
+  const word: Word = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== null)) as Omit<Word, 'schedule' | 'priority'>
+  if (priority) word.priority = true
+  if (schedule != null) {
+    try {
+      const parsed = JSON.parse(String(schedule))
+      if (!validSchedule(parsed)) throw new Error()
+      word.schedule = parsed
+    } catch {
+      throw new Error('复习排程数据无效')
+    }
+  }
+  return word
 }
 
 function bindings(w: Word) {
@@ -34,13 +55,14 @@ function bindings(w: Word) {
       w.created_at > 8640000000000000 || (w.source_url && !/^https?:\/\//i.test(w.source_url))) {
     throw new Error('词条内容、时间或来源地址无效')
   }
-  if (!isMastery(w.mastery) || (w.reviewed_on !== undefined &&
-      (!/^\d{4}-\d{2}-\d{2}$/.test(w.reviewed_on) || localDay(new Date(w.reviewed_on + 'T12:00:00')) !== w.reviewed_on))) {
+  if (!isMastery(w.mastery) || (w.reviewed_on !== undefined && !validDay(w.reviewed_on)) ||
+      (w.practiced_on !== undefined && !validDay(w.practiced_on))) {
     throw new Error('掌握程度或复习日期无效')
   }
   if (!Number.isSafeInteger(w.encounters) || w.encounters < 0) throw new Error('遇见次数无效')
   return [w.id, w.word, w.sentence ?? null, w.translation ?? null, w.explanation ?? null,
-    w.source_url ?? null, w.source_site ?? null, w.source_title ?? null, w.created_at, w.mastery, w.reviewed_on ?? null, w.encounters]
+    w.source_url ?? null, w.source_site ?? null, w.source_title ?? null, w.created_at, w.mastery, w.reviewed_on ?? null, w.encounters,
+    w.schedule ? JSON.stringify(w.schedule) : null, w.practiced_on ?? null, w.priority ? 1 : 0]
 }
 
 // Keep the original DDL intact: restore compares sqlite_schema, including SQL text.
@@ -62,8 +84,28 @@ const MIGRATE_V2 = `
   PRAGMA user_version=2;
 `
 
+const MIGRATE_V3 = `
+  ALTER TABLE words ADD COLUMN encounters INTEGER NOT NULL DEFAULT 0 CHECK (encounters BETWEEN 0 AND 9007199254740991);
+  PRAGMA user_version=3;
+`
+
+const MIGRATE_V4 = `
+  ALTER TABLE words ADD COLUMN schedule TEXT;
+  ALTER TABLE words ADD COLUMN practiced_on TEXT;
+  ALTER TABLE words ADD COLUMN priority INTEGER NOT NULL DEFAULT 0 CHECK (priority IN (0,1));
+  CREATE TABLE study_days (
+    word_id TEXT NOT NULL REFERENCES words(id) ON DELETE CASCADE,
+    day TEXT NOT NULL,
+    ratings INTEGER NOT NULL DEFAULT 0 CHECK (ratings BETWEEN 0 AND 100000),
+    remembered INTEGER NOT NULL DEFAULT 0 CHECK (remembered BETWEEN 0 AND ratings),
+    cloze INTEGER CHECK (cloze IN (0,1)),
+    PRIMARY KEY (word_id, day)
+  ) STRICT;
+  PRAGMA user_version=${VERSION};
+`
+
 export function openWords(sqlite: Sqlite3Static, db: Database) {
-  db.exec('PRAGMA trusted_schema=OFF; PRAGMA secure_delete=ON; PRAGMA synchronous=FULL;')
+  db.exec('PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF; PRAGMA secure_delete=ON; PRAGMA synchronous=FULL;')
   if (db.selectValue('PRAGMA page_count') === 0) {
     db.transaction(() => db.exec(CREATE_V1))
   }
@@ -71,10 +113,8 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
   if (version < VERSION) {
     db.transaction(() => {
       if (version === 1) db.exec(MIGRATE_V2)
-      db.exec(`
-        ALTER TABLE words ADD COLUMN encounters INTEGER NOT NULL DEFAULT 0 CHECK (encounters BETWEEN 0 AND 9007199254740991);
-        PRAGMA user_version=${VERSION};
-      `)
+      if (version < 3) db.exec(MIGRATE_V3)
+      db.exec(MIGRATE_V4)
     })
   }
 
@@ -82,7 +122,8 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
     const reference = new sqlite.oo1.DB(':memory:')
     try {
       reference.exec(CREATE_V1)
-      if (version === 2) reference.exec(MIGRATE_V2)
+      if (version >= 2) reference.exec(MIGRATE_V2)
+      if (version >= 3) reference.exec(MIGRATE_V3)
       return schema(reference)
     } finally {
       reference.close()
@@ -111,13 +152,14 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
       source.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON;')
       const version = checkVersion(source)
       const columns = version === 1 ? ORIGINAL_COLUMNS + ", 'new' AS mastery, NULL AS reviewed_on, 0 AS encounters"
-        : version === 2 ? V2_COLUMNS + ', 0 AS encounters' : COLUMNS
+        : version === 2 ? V2_COLUMNS + ', 0 AS encounters' : version === 3 ? V3_COLUMNS : COLUMNS
       if (schema(source) !== (version < VERSION ? originalSchema(version) : schema(db)) || source.selectValue('PRAGMA integrity_check') !== 'ok') {
         throw new Error('数据库结构不符或文件损坏')
       }
       return db.transaction(() => {
         if (mode === 'replace') db.exec('DELETE FROM words')
         const insert = db.prepare(INSERT + ' ON CONFLICT(id) DO NOTHING')
+        const added = new Set<string>()
         let imported = 0
         let skipped = 0
         try {
@@ -126,13 +168,27 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
             rowMode: 'object',
             callback(row) {
               insert.bind(bindings(asWord(row))).step()
-              if (db.changes()) imported++
-              else skipped++
+              if (db.changes()) {
+                added.add(String(row.id))
+                imported++
+              } else skipped++
               insert.reset()
             },
           })
         } finally {
           insert.finalize()
+        }
+        if (version === VERSION) {
+          if (source.selectValue('PRAGMA foreign_key_check') !== undefined) throw new Error('学习记录缺少对应词卡')
+          source.exec({
+            sql: 'SELECT word_id, day, ratings, remembered, cloze FROM study_days',
+            rowMode: 'array',
+            callback(row) {
+              if (!validDay(String(row[1]))) throw new Error('学习记录日期无效')
+              // Merge preserves local cards and their entire learning history.
+              if (added.has(String(row[0]))) db.exec('INSERT INTO study_days VALUES(?,?,?,?,?)', { bind: row })
+            },
+          })
         }
         if (imported || mode === 'replace') db.exec(CHANGE)
         return { imported, skipped }
@@ -141,6 +197,18 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
       source.close()
       sqlite.wasm.dealloc(ptr)
     }
+  }
+
+  function studyWord(id: string, day: string, column: 'reviewed_on' | 'practiced_on', settings: StudySettings, now: number) {
+    if (day !== localDay(new Date(now))) throw new Error('日期已变化，请重新开始')
+    const row = db.selectObject(`SELECT ${COLUMNS} FROM words WHERE id=?`, [id])
+    if (!row) throw new Error('词条不存在')
+    const word = asWord(row)
+    if (!validLimit(settings.limit) || (word[column] !== day &&
+        Number(db.selectValue(`SELECT count(*) FROM words WHERE ${column}=?`, [day])) >= settings.limit)) {
+      throw new Error('今日练习额度已用完')
+    }
+    return word
   }
 
   return {
@@ -163,7 +231,7 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
         if (action === 'remove') {
           db.exec("DELETE FROM words WHERE id=? AND mastery!='mastered'", { bind: [id] })
         } else {
-          db.exec("UPDATE words SET mastery=? WHERE id=? AND mastery!='mastered'", { bind: [action, id] })
+          db.exec("UPDATE words SET mastery=?, priority=CASE WHEN ?='mastered' THEN 0 ELSE priority END WHERE id=? AND mastery!='mastered'", { bind: [action, action, id] })
         }
         if (!db.changes()) throw new Error('这条收藏已删除或已掌握')
         db.exec(CHANGE)
@@ -181,23 +249,50 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
         return count
       })
     },
-    setMastery({ id, mastery, review }: SetMasteryRequest) {
+    setMastery({ id, mastery }: SetMasteryRequest) {
       if (!isMastery(mastery)) throw new Error('无效的掌握程度')
       return db.transaction(() => {
-        const day = localDay()
-        if (review && Number(db.selectValue('SELECT count(*) FROM words WHERE reviewed_on=?', [day])) >= dailyLimit) {
-          throw new Error('今日复习已完成')
-        }
-        const row = review
-          ? db.selectObject(`UPDATE words SET mastery=?, reviewed_on=?
-              WHERE id=? AND reviewed_on IS NOT ? AND mastery!='mastered' RETURNING ${COLUMNS}`,
-            [mastery, day, id, day])
-          : db.selectObject(`UPDATE words SET mastery=? WHERE id=? RETURNING ${COLUMNS}`, [mastery, id])
-        if (!row) throw new Error(review ? '这张词卡已复习或不再待复习' : '词条不存在')
+        const row = db.selectObject(`UPDATE words SET mastery=?, priority=CASE WHEN ?='mastered' THEN 0 ELSE priority END
+          WHERE id=? RETURNING ${COLUMNS}`, [mastery, mastery, id])
+        if (!row) throw new Error('词条不存在')
         db.exec(CHANGE)
         return asWord(row)
       })
     },
+    review({ id, day, grade, reps }: ReviewRequest, settings = defaultStudy) {
+      return db.transaction(() => {
+        const now = Date.now()
+        const word = studyWord(id, day, 'reviewed_on', settings, now)
+        if ((word.schedule?.reps ?? 0) !== reps || dueAt(word, settings) > now) {
+          throw new Error('这张词卡已复习或尚未到期')
+        }
+        const { mastery, schedule } = rate(word, grade, now)
+        const row = db.selectObject(`UPDATE words SET mastery=?, reviewed_on=?, schedule=?, priority=0
+          WHERE id=? RETURNING ${COLUMNS}`, [mastery, day, JSON.stringify(schedule), id])
+        db.exec(`INSERT INTO study_days (word_id,day,ratings,remembered) VALUES(?,?,1,?)
+          ON CONFLICT(word_id,day) DO UPDATE SET ratings=ratings+1, remembered=remembered+excluded.remembered`,
+          { bind: [id, day, grade === 1 ? 0 : 1] })
+        db.exec(CHANGE)
+        return asWord(row!)
+      })
+    },
+    practice({ id, day, correct }: PracticeRequest, settings = defaultStudy) {
+      return db.transaction(() => {
+        const word = studyWord(id, day, 'practiced_on', settings, Date.now())
+        if (word.practiced_on === day) throw new Error('今天已完成这道填空')
+        if (word.mastery === 'mastered') throw new Error('该词已掌握，请返回词库重新开始')
+        if (!word.sentence?.trim() || typeof correct !== 'boolean') throw new Error('无效的填空记录')
+        const row = db.selectObject(`UPDATE words SET practiced_on=?,
+          priority=CASE WHEN ? THEN priority ELSE 1 END, mastery=CASE WHEN ? THEN mastery ELSE 'new' END
+          WHERE id=? RETURNING ${COLUMNS}`, [day, Number(correct), Number(correct), id])
+        db.exec(`INSERT INTO study_days (word_id,day,cloze) VALUES(?,?,?)
+          ON CONFLICT(word_id,day) DO UPDATE SET cloze=excluded.cloze`, { bind: [id, day, Number(correct)] })
+        db.exec(CHANGE)
+        return asWord(row!)
+      })
+    },
+    activity: () => db.selectObjects(`SELECT day, sum(ratings) AS ratings, sum(remembered) AS remembered,
+      count(cloze) AS attempts, coalesce(sum(cloze),0) AS correct FROM study_days GROUP BY day ORDER BY day DESC`) as Activity[],
     create(input: SaveWordRequest) {
       const word: Word = {
         id: crypto.randomUUID(), mastery: 'new', encounters: 0, created_at: Date.now(), word: input.word.trim(),

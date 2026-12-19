@@ -1,10 +1,12 @@
+import { readStudySettings, validLimit } from '../learning'
 import { readSpeech } from '../utils/speakText'
 import { STORAGE_KEYS as keys } from '../constants'
 import { readCacheSettings, validateCacheSettings, type CacheSettings } from './cache'
-import type { ContentPreferences } from '../types'
+import type { ContentPreferences, StudySettings } from '../types'
 import { providerDefaults, type DirectConfig } from './direct'
 
 export type AppConfig = ContentPreferences & {
+  study: StudySettings
   direct: DirectConfig
   cache: CacheSettings
   autoSaveOnExplain: boolean
@@ -34,6 +36,7 @@ export async function loadAppConfig(): Promise<AppConfig> {
   }
 
   return {
+    study: readStudySettings(r[keys.study]),
     speech: readSpeech(r[keys.speech]),
     highlightEnabled: r[keys.highlightEnabled] !== false,
     excludedHosts: Array.isArray(excluded) ? excluded.filter(h => typeof h === 'string') : [],
@@ -44,9 +47,11 @@ export async function loadAppConfig(): Promise<AppConfig> {
 }
 
 export async function saveAppConfig(cfg: AppConfig): Promise<void> {
+  if (!validLimit(cfg.study.limit)) throw new Error('每日数量须为 1 到 100 之间的整数')
   validateCacheSettings(cfg.cache)
   await chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
   await chrome.storage.local.set({
+    [keys.study]: readStudySettings(cfg.study),
     [keys.speech]: readSpeech(cfg.speech),
     [keys.highlightEnabled]: cfg.highlightEnabled,
     [keys.excludedHosts]: cfg.excludedHosts,

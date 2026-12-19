@@ -4,7 +4,7 @@ import { cachedExplanation, trimExplanationCache } from './explanationCache'
 import { handleTranslation } from './translation'
 import { contentPreferences, loadAppConfig } from '../config/appConfig'
 import { notifyHighlightsChanged, notifyWordsChanged } from './wordsChanged'
-import type { SetMasteryRequest, DeleteWordRequest, Message, SaveWordRequest, UpdateWordRequest } from '../types'
+import type { PracticeRequest, ReviewRequest, SetMasteryRequest, DeleteWordRequest, Message, SaveWordRequest, UpdateWordRequest } from '../types'
 import type { BackupCommand } from '../db/backup'
 import { handleBackup, registerBackups } from './backup'
 import { database, saveVocabulary } from './database'
@@ -47,7 +47,8 @@ async function handleMessage(message: Message | BackupCommand, sender: chrome.ru
           }).catch(() => undefined)
         }
       }
-      return saveVocabulary(payload)
+      const saved = await saveVocabulary(payload)
+      return extensionPage ? saved : { id: saved.id, word: saved.word }
     }
     case 'UPDATE_WORD': {
       if (!extensionPage) throw new Error('仅允许在扩展内编辑词汇')
@@ -67,6 +68,19 @@ async function handleMessage(message: Message | BackupCommand, sender: chrome.ru
       notifyWordsChanged()
       return word
     }
+    case 'RATE_REVIEW':
+    case 'CHECK_PRACTICE': {
+      if (!extensionPage) throw new Error('仅允许在扩展内提交答题记录')
+      const { study: settings } = await loadAppConfig()
+      const word = message.type === 'RATE_REVIEW'
+        ? await database({ type: 'RATE_REVIEW', payload: message.payload as ReviewRequest, settings })
+        : await database({ type: 'CHECK_PRACTICE', payload: message.payload as PracticeRequest, settings })
+      notifyWordsChanged(message.type === 'RATE_REVIEW' || !(message.payload as PracticeRequest).correct)
+      return word
+    }
+    case 'GET_ACTIVITY':
+      if (!extensionPage) throw new Error('仅允许在扩展内查看学习记录')
+      return database({ type: 'GET_ACTIVITY' })
     case 'GET_HIGHLIGHTS':
     case 'GET_HIGHLIGHT_CARD':
     case 'CHANGE_HIGHLIGHT':

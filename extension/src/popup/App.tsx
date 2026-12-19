@@ -1,3 +1,4 @@
+import { Statistics } from './pages/Statistics'
 import { Backup } from './pages/Backup'
 import { useState } from 'react'
 import { Icon } from '../Icon'
@@ -8,6 +9,7 @@ import { WordList } from './pages/WordList'
 
 const pages = [
   ['list', 'book', '词汇'],
+  ['statistics', 'stats', '统计'],
   ['settings', 'settings', '设置'],
   ['test', 'activity', '调试'],
 ] as const
@@ -34,13 +36,13 @@ export function App() {
               onClick={() => setPage(id)}
             >
               <Icon name={icon} />
-              <span className="max-[359px]:hidden">{label}</span>
+              <span className={id === 'test' ? 'hidden' : 'max-[369px]:hidden'}>{label}</span>
             </button>
           ))}
         </nav>
       </header>
       <main>
-        {page === 'list' ? <WordList /> : page === 'settings' ? <Settings /> : <Test />}
+        {page === 'list' ? <WordList /> : page === 'statistics' ? <Statistics /> : page === 'settings' ? <Settings /> : <Test />}
       </main>
     </>
   )

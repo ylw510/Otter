@@ -186,6 +186,13 @@ export function WordCard({ word, compact }: Props) {
         </p>
       )}
       {mode === 'view' && translationMode === 'direct' && <AnalysisPanel text={word.word} sentence={sentence} />}
+      {mode === 'view' && word.mastery !== 'mastered' && (word.priority || word.schedule) && (
+        <p className="mt-2 text-xs text-otter-accent">
+          {word.priority ? '填空错题 · 重点复习' : '复习到期时间 · ' + new Date(word.schedule!.due).toLocaleString('zh-CN', {
+            month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit',
+          })}
+        </p>
+      )}
       <footer className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-otter-subtle">
         <span className="shrink-0" title="每张词卡在同一页面内最多记录一次">遇见 {word.encounters} 次</span>
         {word.source_url ? (

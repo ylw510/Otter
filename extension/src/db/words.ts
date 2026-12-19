@@ -140,6 +140,14 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
         return asWord(row)
       })
     },
+    remove(id: string) {
+      return db.transaction(() => {
+        db.exec('DELETE FROM words WHERE id=?', { bind: [id] })
+        if (!db.changes()) throw new Error('词条不存在')
+        db.exec(CHANGE)
+        return id
+      })
+    },
     snapshot() {
       return { ...info(), data: sqlite.capi.sqlite3_js_db_export(db) }
     },

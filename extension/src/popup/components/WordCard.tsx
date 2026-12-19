@@ -2,7 +2,7 @@ import { Icon } from '../../Icon'
 import { useState } from 'react'
 import type { Word } from '../../types'
 import { appendReturnHighlightUrl } from '../../utils/appendReturnHighlightUrl'
-import { updateWord } from '../../utils/storage'
+import { deleteWord, updateWord } from '../../utils/storage'
 import { wordMeaning } from '../../utils/wordMeaning'
 import { SpeakButton } from './SpeakButton'
 import { Phonetic } from './Phonetic'
@@ -26,33 +26,35 @@ export function WordCard({ word }: Props) {
   const date = new Date(word.created_at)
   const sentence = word.sentence
   const meaning = wordMeaning(word)
-  const [editing, setEditing] = useState(false)
+  const [mode, setMode] = useState<'view' | 'edit' | 'delete'>('view')
   const [draft, setDraft] = useState(meaning)
-  const [saving, setSaving] = useState(false)
-  const [saveErr, setSaveErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const openEdit = () => {
     setDraft(meaning)
-    setSaveErr(null)
-    setEditing(true)
+    setMode('edit')
   }
 
-  const cancelEdit = () => {
-    setDraft(meaning)
-    setSaveErr(null)
-    setEditing(false)
+  const cancel = () => {
+    setError(null)
+    setMode('view')
   }
 
-  const save = async () => {
-    setSaving(true)
-    setSaveErr(null)
+  const submit = async () => {
+    setBusy(true)
+    setError(null)
     try {
-      await updateWord(word.id, draft)
-      setEditing(false)
+      if (mode === 'delete') {
+        await deleteWord(word.id)
+      } else {
+        await updateWord(word.id, draft)
+        setMode('view')
+      }
     } catch (e) {
-      setSaveErr(e instanceof Error ? e.message : String(e))
+      setError(e instanceof Error ? e.message : String(e))
     } finally {
-      setSaving(false)
+      setBusy(false)
     }
   }
 
@@ -63,15 +65,37 @@ export function WordCard({ word }: Props) {
           <h3 lang="en" className="text-[19px]/7 font-bold tracking-tight">{word.word}</h3>
           <SpeakButton text={word.word} />
         </div>
-        {!editing && meaning && (
-          <button type="button" onClick={openEdit} title="编辑释义" aria-label="编辑释义"
-            className="flex size-7 shrink-0 items-center justify-center rounded-lg text-otter-subtle hover:bg-otter-tint hover:text-otter-accent">
-            <Icon name="edit" size={16} />
-          </button>
+        {mode === 'view' && (
+          <div className="flex shrink-0 gap-1">
+            {meaning && (
+              <button type="button" onClick={openEdit} title="编辑释义" aria-label="编辑释义"
+                className="flex size-7 items-center justify-center rounded-lg text-otter-subtle hover:bg-otter-tint hover:text-otter-accent">
+                <Icon name="edit" size={16} />
+              </button>
+            )}
+            <button type="button" onClick={() => setMode('delete')} title="删除收藏" aria-label={`删除收藏「${word.word}」`}
+              className="flex size-7 items-center justify-center rounded-lg text-otter-subtle hover:bg-otter-danger/10 hover:text-otter-danger">
+              <Icon name="trash" size={16} />
+            </button>
+          </div>
         )}
       </div>
       <Phonetic key={word.word} text={word.word} />
-      {editing ? (
+      {mode === 'delete' && (
+        <div className="my-2 rounded-lg bg-otter-danger/5 p-2 text-xs"
+          role="group" aria-label={`删除收藏「${word.word}」`}
+          onKeyDown={(e) => { if (e.key === 'Escape' && !busy) cancel() }}>
+          <div className="flex flex-wrap items-center justify-end gap-1">
+            <span className="mr-auto font-medium">删除这条收藏？</span>
+            <button type="button" autoFocus className="rounded-lg px-2 py-2 text-otter-muted hover:bg-white"
+              onClick={cancel} disabled={busy}>取消</button>
+            <button type="button" className="rounded-lg bg-otter-danger px-3 py-2 font-semibold text-white hover:bg-otter-danger/90"
+              onClick={submit} disabled={busy}>{busy ? '删除中…' : '确认删除'}</button>
+          </div>
+          {error && <p role="alert" className="mt-1 text-otter-danger">{error}</p>}
+        </div>
+      )}
+      {mode === 'edit' ? (
         <div className="mt-2">
           <textarea
             autoFocus
@@ -80,27 +104,27 @@ export function WordCard({ word }: Props) {
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing) return
-              if (e.key === 'Escape') cancelEdit()
-              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void save()
+              if (e.key === 'Escape') cancel()
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void submit()
             }}
             rows={2}
             placeholder="输入释义或简短说明…"
             className="field resize-y"
-            disabled={saving}
+            disabled={busy}
           />
-          {saveErr && <p role="alert" className="text-xs text-otter-danger">{saveErr}</p>}
+          {error && <p role="alert" className="text-xs text-otter-danger">{error}</p>}
           <div className="mt-1 flex justify-end gap-2 text-xs">
-            <button className="rounded-lg px-3 text-otter-muted hover:bg-otter-canvas" onClick={cancelEdit} disabled={saving}>
+            <button className="rounded-lg px-3 text-otter-muted hover:bg-otter-canvas" onClick={cancel} disabled={busy}>
               取消
             </button>
-            <button className="primary" onClick={() => void save()} disabled={saving}>
-              {saving ? '保存中…' : '保存'}
+            <button className="primary" onClick={submit} disabled={busy}>
+              {busy ? '保存中…' : '保存'}
             </button>
           </div>
         </div>
       ) : meaning ? (
         <p className="mt-1 whitespace-pre-line text-sm leading-relaxed">{meaning}</p>
-      ) : (
+      ) : mode === 'view' && (
         <button type="button" className="mt-1 py-0.5 font-medium text-otter-accent hover:underline" onClick={openEdit}>
           ＋ 添加释义
         </button>

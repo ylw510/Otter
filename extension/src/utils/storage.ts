@@ -1,7 +1,7 @@
 import type { SaveWordRequest, Word } from '../types'
 import type { DbCommand } from '../db/protocol'
 
-type WordCommand = Extract<DbCommand, { type: 'GET_WORDS' | 'SAVE_WORD' | 'UPDATE_WORD' }>
+type WordCommand = Extract<DbCommand, { type: 'GET_WORDS' | 'SAVE_WORD' | 'UPDATE_WORD' | 'DELETE_WORD' }>
 const RELOAD = '扩展已重新加载，请刷新本页面后再试（Extension context invalidated）。'
 
 async function request(command: WordCommand): Promise<unknown> {
@@ -28,7 +28,7 @@ async function request(command: WordCommand): Promise<unknown> {
   }
 }
 
-async function writeWord(command: Exclude<WordCommand, { type: 'GET_WORDS' }>): Promise<Word> {
+async function writeWord(command: Extract<WordCommand, { type: 'SAVE_WORD' | 'UPDATE_WORD' }>): Promise<Word> {
   const result = await request(command)
   if (!result || typeof result !== 'object' ||
       !('id' in result) || typeof result.id !== 'string' || !result.id ||
@@ -44,6 +44,11 @@ export function saveWord(payload: SaveWordRequest) {
 
 export function updateWord(id: string, translation: string) {
   return writeWord({ type: 'UPDATE_WORD', payload: { id, translation } })
+}
+
+export async function deleteWord(id: string): Promise<void> {
+  const deleted = await request({ type: 'DELETE_WORD', payload: { id } })
+  if (deleted !== id) throw new Error('删除词条失败')
 }
 
 export async function getWords(): Promise<Word[]> {

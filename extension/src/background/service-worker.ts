@@ -2,7 +2,7 @@ import { cachedExplanation, trimExplanationCache } from './explanationCache'
 import { handleTranslation } from './translation'
 import { contentPreferences, loadAppConfig } from '../config/appConfig'
 import { notifyWordsChanged } from './wordsChanged'
-import type { Message, SaveWordRequest, UpdateWordRequest } from '../types'
+import type { DeleteWordRequest, Message, SaveWordRequest, UpdateWordRequest } from '../types'
 import type { BackupCommand } from '../db/backup'
 import { handleBackup, registerBackups } from './backup'
 import { database, saveVocabulary } from './database'
@@ -47,6 +47,12 @@ async function handleMessage(message: Message | BackupCommand, sender: chrome.ru
       const word = await database({ type: 'UPDATE_WORD', payload: message.payload as UpdateWordRequest })
       notifyWordsChanged()
       return word
+    }
+    case 'DELETE_WORD': {
+      if (!extensionPage) throw new Error('仅允许在扩展内删除词汇')
+      const id = await database({ type: 'DELETE_WORD', payload: message.payload as DeleteWordRequest })
+      notifyWordsChanged()
+      return id
     }
     case 'GET_WORDS':
       if (!extensionPage) throw new Error('仅允许在扩展内查看词库')

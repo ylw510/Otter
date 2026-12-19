@@ -49,10 +49,13 @@ export type UpdateWordRequest = {
   translation: string
 }
 
+export type DeleteWordRequest = { id: string }
+
 type MessageType =
   | 'GET_PREFERENCES'
   | 'SAVE_WORD'
   | 'UPDATE_WORD'
+  | 'DELETE_WORD'
   | 'REWRITE_TEXT'
   | 'EXPLAIN_TEXT'
   | 'GET_WORDS'

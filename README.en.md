@@ -28,6 +28,7 @@ Click the Otter toolbar icon to open 我的词汇 (My vocabulary).
 - **Add your own meaning.** In browser mode, translate first and then click Save to include the result with the sentence and source. You can also save directly, then click ＋ 添加释义 or the pencil to add or edit your own note.
 - **Find the sentence.** Search for `paws` to bring back the phrase. Search also matches words, meanings and sources. Click the speaker to hear the pronunciation. Cards show offline American IPA from the bundled [CMUdict](https://github.com/cmusphinx/cmudict), including for existing entries. Speech remains available for words outside the dictionary.
 - **Return to the article.** Click the source link at the bottom of a card. Otter opens the page and tries to locate and highlight the phrase.
+- **Delete a card.** Click the trash icon at the top right of the card, then click 确认删除. Cards for the same word in other sentences or on other pages stay in your vocabulary.
 
 <p align="center">
   <img src="docs/screenshots/vocabulary.png" width="390" alt="Vocabulary cards for drift apart and kelp with meanings, examples, speaker buttons and source links">

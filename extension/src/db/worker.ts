@@ -24,6 +24,7 @@ self.onmessage = async ({ data: { id, command, data } }: MessageEvent<Request>) 
       case 'GET_WORDS': return reply(db.list())
       case 'SAVE_WORD': return reply(db.create(command.payload))
       case 'UPDATE_WORD': return reply(db.update(command.payload))
+      case 'DELETE_WORD': return reply(db.remove(command.payload.id))
       case 'INFO': return reply(db.info())
       case 'IMPORT': {
         if (command.mode === 'replace' && db.info().revision !== command.revision) {

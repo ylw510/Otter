@@ -116,3 +116,20 @@ it('keeps distinct sentences and sources, including after reopening the database
   expect(reopened.create(input).id).toBe(saved.id)
   expect(reopened.info().count).toBe(3)
 })
+
+it('deletes only the selected card and updates the backup revision on success', () => {
+  const { db, words } = setup()
+  const first = words.create(input)
+  const other = words.create({ ...input, sentence: "I don't know." })
+  const before = words.info().revision
+  expect(words.remove(first.id)).toBe(first.id)
+  const after = words.info().revision
+  expect(after).not.toBe(before)
+  expect(openWords(sqlite, db).list()).toEqual([other])
+  expect(() => words.remove(first.id)).toThrow('词条不存在')
+  expect(words.info()).toMatchObject({ count: 1, revision: after })
+  words.remove(other.id)
+  expect(words.list()).toEqual([])
+  expect(words.info().revision).not.toBe(after)
+  expect(words.create(input).id).not.toBe(first.id)
+})

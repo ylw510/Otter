@@ -151,8 +151,8 @@ it('upgrades the v1 database in place and accepts its original read-only backups
   `)
   const backup = sqlite.capi.sqlite3_js_db_export(db)
   const upgraded = openWords(sqlite, db)
-  expect(db.selectValue('PRAGMA user_version')).toBe(2)
-  expect(upgraded.list()).toEqual([{ id: 'old', word: 'paws', translation: '爪子', created_at: 42, mastery: 'new' }])
+  expect(db.selectValue('PRAGMA user_version')).toBe(3)
+  expect(upgraded.list()).toEqual([{ id: 'old', word: 'paws', translation: '爪子', created_at: 42, mastery: 'new', encounters: 0 }])
   const copy = setup().words
   expect(copy.restore(backup, 'replace')).toEqual({ imported: 1, skipped: 0 })
   expect(copy.list()).toEqual(upgraded.list())
@@ -166,15 +166,16 @@ it('keeps private fields out of highlights and tracks each context separately', 
   const a = words.create(input)
   const b = words.create({ ...input, sentence: 'Another example' })
   const revision = words.info().revision
-  expect(words.highlights()).toEqual([{ word: input.word, mastery: 'new' }])
+  expect(words.highlights()).toEqual(expect.arrayContaining([a, b].map(({ id }) => ({ id, word: input.word, mastery: 'new' }))))
+  expect(words.highlights()).toHaveLength(2)
   words.setMastery({ id: a.id, mastery: 'mastered' })
   expect(words.info().revision).not.toBe(revision)
   expect(words.create(input).mastery).toBe('mastered')
-  expect(words.highlights()).toEqual([{ word: input.word, mastery: 'new' }])
+  expect(words.highlights()).toEqual([{ id: b.id, word: input.word, mastery: 'new' }])
   const rated = words.setMastery({ id: b.id, mastery: 'learning', review: true })
   expect(rated.reviewed_on).toMatch(/^\d{4}-\d{2}-\d{2}$/)
   expect(openWords(sqlite, db).list()).toContainEqual(rated)
-  expect(words.highlights()).toEqual([{ word: input.word, mastery: 'learning' }])
+  expect(words.highlights()).toEqual([{ id: b.id, word: input.word, mastery: 'learning' }])
   const copy = setup().words
   copy.restore(words.snapshot().data, 'replace')
   expect(copy.list()).toEqual(words.list())
@@ -228,4 +229,59 @@ it('makes an unmastered card eligible again at local midnight after reopening', 
   } finally {
     vi.useRealTimers()
   }
+})
+
+it('upgrades v2 in place and imports v2 snapshots without losing review data', () => {
+  const { db, words } = setup()
+  const card = words.create(input)
+  const rated = words.setMastery({ id: card.id, mastery: 'learning', review: true })
+  db.exec('ALTER TABLE words DROP COLUMN encounters; PRAGMA user_version=2;')
+  const backup = sqlite.capi.sqlite3_js_db_export(db)
+  const upgraded = openWords(sqlite, db)
+  expect(upgraded.list()).toEqual([rated])
+  const copy = setup().words
+  copy.restore(backup, 'replace')
+  expect(copy.list()).toEqual([rated])
+  expect(copy.highlightCard(card.id).encounters).toBe(0)
+})
+
+it('counts active cards atomically, ignores duplicates and persists counts in backups', () => {
+  const { db, words } = setup()
+  const a = words.create(input)
+  const b = words.create({ ...input, sentence: 'Another example' })
+  const revision = words.info().revision
+  expect(words.recordEncounters([a.id, b.id, b.id, 'missing'])).toBe(2)
+  expect(words.info().revision).not.toBe(revision)
+  words.changeHighlight({ id: b.id, action: 'mastered' })
+  expect(words.recordEncounters([a.id, b.id])).toBe(1)
+  const latest = words.info().revision
+  expect(words.recordEncounters([b.id])).toBe(0)
+  expect(words.info().revision).toBe(latest)
+  expect(openWords(sqlite, db).highlightCard(a.id).encounters).toBe(2)
+  const copy = setup().words
+  copy.restore(words.snapshot().data, 'replace')
+  expect(copy.list()).toContainEqual({ ...b, mastery: 'mastered', encounters: 1 })
+  expect(copy.highlightCard(a.id).encounters).toBe(2)
+  copy.recordEncounters([a.id])
+  copy.restore(words.snapshot().data, 'merge')
+  expect(copy.highlightCard(a.id).encounters).toBe(3)
+})
+
+it('limits hover actions and returned data to a single active card, without rating a review', () => {
+  const { words } = setup()
+  const a = words.create({ ...input, explanation: '不要' })
+  const b = words.create({ ...input, sentence: 'Second context' })
+  words.update({ id: a.id, translation: '别' })
+  words.changeHighlight({ id: a.id, action: 'learning' })
+  const card = words.highlightCard(a.id)
+  expect(card).toMatchObject({ meaning: '别', sentence: input.sentence, mastery: 'learning' })
+  expect(card).not.toHaveProperty('source_url')
+  expect(card).not.toHaveProperty('source_title')
+  expect(() => words.changeHighlight({ id: a.id, action: 'other' as never })).toThrow('无效')
+  words.changeHighlight({ id: a.id, action: 'remove' })
+  expect(words.list()).toEqual([b])
+  words.changeHighlight({ id: b.id, action: 'mastered' })
+  expect(() => words.highlightCard(b.id)).toThrow('已掌握')
+  expect(() => words.changeHighlight({ id: b.id, action: 'remove' })).toThrow('已掌握')
+  expect(words.list()).toEqual([{ ...b, mastery: 'mastered' }])
 })

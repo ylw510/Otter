@@ -21,6 +21,9 @@ self.onmessage = async ({ data: { id, command, data } }: MessageEvent<Request>) 
   try {
     const reply = (value: unknown) => self.postMessage({ id, value })
     switch (command.type) {
+      case 'GET_HIGHLIGHT_CARD': return reply(db.highlightCard(command.id))
+      case 'CHANGE_HIGHLIGHT': return reply(db.changeHighlight(command.payload))
+      case 'RECORD_ENCOUNTERS': return reply(db.recordEncounters(command.ids))
       case 'GET_HIGHLIGHTS': return reply(db.highlights())
       case 'SET_MASTERY': return reply(db.setMastery(command.payload))
       case 'GET_WORDS': return reply(db.list())

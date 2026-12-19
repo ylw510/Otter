@@ -7,7 +7,7 @@ export async function notifyHighlightsChanged() {
   }
 }
 
-export function notifyWordsChanged(): void {
+export function notifyWordsChanged(refreshHighlights = true): void {
   void chrome.runtime.sendMessage({ type: 'WORDS_CHANGED' }).catch(() => { /* popup closed */ })
-  void notifyHighlightsChanged().catch(() => { /* extension reloaded */ })
+  if (refreshHighlights) void notifyHighlightsChanged().catch(() => { /* extension reloaded */ })
 }

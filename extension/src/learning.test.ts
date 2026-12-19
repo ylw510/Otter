@@ -5,7 +5,7 @@ import type { Word } from './types'
 const today = '2026-05-01'
 const tomorrow = '2026-05-02'
 function card(n: number, overrides: Partial<Word> = {}): Word {
-  return { word: 'sample', id: String(n), mastery: 'new', created_at: n, ...overrides }
+  return { encounters: 0, word: 'sample', id: String(n), mastery: 'new', created_at: n, ...overrides }
 }
 
 it('uses the local calendar date across month and year boundaries', () => {

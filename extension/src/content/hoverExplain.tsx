@@ -1,16 +1,20 @@
 /* eslint-disable react-refresh/only-export-components */
+import { SavedHover } from './SavedHover'
+import { highlightAt } from './vocabularyHighlight'
 import type { Root } from 'react-dom/client'
 import { mountSurface } from './mount'
 import { getContextSentence } from '../utils/dom'
 import { explain, preferences } from './translation'
 import { DOM_ID_PREFIX, prefixedDomId } from '../brand'
 
+const SAVED_DELAY_MS = 250
 const HOVER_DELAY_MS = 800
 
 let hoverHost: HTMLDivElement | null = null
 let hoverRoot: Root | null = null
 let hoverTimer: ReturnType<typeof setTimeout> | null = null
 let lastEvent: MouseEvent | null = null
+let activeRect: DOMRect | undefined
 
 function isOtterUi(e: MouseEvent): boolean {
   return e.composedPath().some(
@@ -25,10 +29,12 @@ function ensureHoverMount() {
   hoverHost = document.createElement('div')
   hoverHost.id = prefixedDomId('hover-host')
   document.body.appendChild(hoverHost)
-  hoverRoot = mountSurface(hoverHost)
+  hoverRoot = mountSurface(hoverHost, 'closed')
 }
 
 function hideTooltip() {
+  if (hoverTimer) clearTimeout(hoverTimer)
+  activeRect = undefined
   lastEvent = null
   hoverRoot?.render(null)
 }
@@ -82,11 +88,6 @@ async function runHoverExplain(e: MouseEvent) {
     hideTooltip()
     return
   }
-  if (isOtterUi(e)) {
-    hideTooltip()
-    return
-  }
-
   const word = getHoveredWord(e)
   if (!word) {
     hideTooltip()
@@ -112,27 +113,59 @@ async function runHoverExplain(e: MouseEvent) {
   }
 }
 
+async function showHover(e: MouseEvent, allowTranslation = false) {
+  const hit = await highlightAt(e.clientX, e.clientY)
+  if (lastEvent !== e) return
+  if (hit) {
+    activeRect = hit.rect
+    hoverRoot?.render(<SavedHover {...hit} close={hideTooltip} />)
+  } else if (allowTranslation) {
+    await runHoverExplain(e)
+  } else if (preferences.hoverTranslateEnabled) {
+    // Dynamic pages may add a highlight during the longer translation delay.
+    hoverTimer = setTimeout(() => void showHover(e, true), HOVER_DELAY_MS - SAVED_DELAY_MS)
+  }
+}
+
 export function initHoverExplain() {
   ensureHoverMount()
+  function schedule(e: MouseEvent) {
+    lastEvent = e
+    hoverTimer = setTimeout(() => void showHover(e), SAVED_DELAY_MS)
+  }
   const onMove = (e: MouseEvent) => {
     if (!e.isTrusted) return
     if (hoverTimer) clearTimeout(hoverTimer)
+    if (e.composedPath().includes(hoverHost!)) return
+    if (isOtterUi(e) || e.buttons || !window.getSelection()?.isCollapsed) {
+      hideTooltip()
+      return
+    }
+    if (activeRect) {
+      const { left, right, top, bottom } = activeRect
+      if (e.clientX >= left && e.clientX <= right && e.clientY >= top && e.clientY <= bottom) return
+      // A short grace period lets the pointer cross from a word into its card.
+      hoverTimer = setTimeout(() => {
+        hideTooltip()
+        schedule(e)
+      }, 160)
+      return
+    }
     hideTooltip()
-    if (!preferences.hoverTranslateEnabled || e.buttons || !window.getSelection()?.isCollapsed) return
-    lastEvent = e
-    hoverTimer = window.setTimeout(() => {
-      if (lastEvent) void runHoverExplain(lastEvent)
-    }, HOVER_DELAY_MS)
+    schedule(e)
   }
 
   document.addEventListener('mousemove', onMove)
-  document.addEventListener('mousedown', hideTooltip, true)
+  document.addEventListener('mousedown', e => {
+    if (!e.composedPath().includes(hoverHost!)) hideTooltip()
+  }, true)
   document.addEventListener('scroll', hideTooltip, true)
-
-  const resetHover = () => {
-    if (hoverTimer) clearTimeout(hoverTimer)
-    hideTooltip()
-  }
-  window.addEventListener('blur', resetHover, true)
-  return resetHover
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTooltip() })
+  document.addEventListener('mouseleave', hideTooltip)
+  window.addEventListener('blur', hideTooltip)
+  window.addEventListener('resize', hideTooltip)
+  chrome.runtime.onMessage.addListener(message => {
+    if (message?.type === 'HIGHLIGHTS_CHANGED') hideTooltip()
+  })
+  return hideTooltip
 }

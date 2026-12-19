@@ -1,7 +1,8 @@
 import type { HighlightTerm } from '../types'
 
 type Level = HighlightTerm['mastery']
-type Branch = { next: Map<string, Branch>; level?: Level }
+type Hit = { ids: string[]; level: Level; exact: boolean }
+type Branch = { next: Map<string, Branch>; hit?: Hit }
 const tokens = /[\p{Script=Latin}\d_]+(?:['’][\p{Script=Latin}\d_]+)*|\s+|[^\s]/gu
 
 function key(token: string) {
@@ -11,9 +12,9 @@ function key(token: string) {
 // Match literal tokens, including punctuation, without compiling user text as regex.
 export function vocabularyMatcher(terms: HighlightTerm[]) {
   const root: Branch = { next: new Map() }
-  for (const { word, mastery } of terms) {
+  function add(word: string, id: string, mastery: Level, exact: boolean) {
     const text = word.trim()
-    if (!/[a-z]/i.test(text)) continue
+    if (!/[a-z]/i.test(text)) return
     let node = root
     for (const [token] of text.matchAll(tokens)) {
       const value = key(token)
@@ -24,8 +25,15 @@ export function vocabularyMatcher(terms: HighlightTerm[]) {
       }
       node = branch
     }
-    // A term may have separate cards for different contexts.
-    if (node.level !== 'new') node.level = mastery
+    // An exact saved spelling wins over a generated variant of the same length.
+    if (!node.hit || (exact && !node.hit.exact)) node.hit = { ids: [], level: mastery, exact }
+    if (node.hit.exact !== exact) return
+    node.hit.ids.push(id)
+    if (mastery === 'new') node.hit.level = mastery
+  }
+  for (const { word, id, mastery, forms } of terms) {
+    add(word, id, mastery, true)
+    for (const form of forms ?? []) add(form, id, mastery, false)
   }
 
   return function* match(text: string) {
@@ -36,13 +44,13 @@ export function vocabularyMatcher(terms: HighlightTerm[]) {
       let node = root.next.get(key(first[0]))
       if (!node) continue
       const resume = cursor.lastIndex
-      let best = node.level ? { level: node.level, end: resume } : undefined
+      let best = node.hit ? { ...node.hit, end: resume } : undefined
       while (node.next.size) {
         const next = cursor.exec(text)
         if (!next) break
         node = node.next.get(key(next[0]))
         if (!node) break
-        if (node.level) best = { level: node.level, end: cursor.lastIndex }
+        if (node.hit) best = { ...node.hit, end: cursor.lastIndex }
       }
       cursor.lastIndex = best?.end ?? resume
       if (best) yield { start: first.index, ...best }

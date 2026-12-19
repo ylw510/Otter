@@ -2,7 +2,7 @@
 
 [中文版](README.md) · [Install](#install) · [Reading and review](#from-reading-to-review) · [Model access and rewriting](#model-access-and-rewriting) · [Backups](#backups-and-recovery) · [Build from source](#build-from-source)
 
-Select an English phrase, check its meaning in Simplified Chinese and save it with the sentence you found it in. Later, even a single word from that sentence can help you find it again.
+Select an English phrase, check its meaning in Simplified Chinese and save it with the sentence you found it in. When you come across another form of the word, hover over its highlight to recall the original sentence and meaning.
 
 **Saving words and using Chrome’s built-in translator require no API key or separate server.** Add your own model key for contextual explanations and English rewrites. The extension interface is in Chinese.
 
@@ -27,16 +27,29 @@ Use the speaker on the selection menu to hear the selection, 原句 to hear the 
 
 Click the Otter toolbar icon to open 我的词汇 (My vocabulary).
 
-- **Browse faster.** Use the list button beside search to switch to a compact list showing each term and a one-line meaning. Click the term to expand or collapse its card, or use the speaker directly. Otter remembers your view.
+- **Browse faster.** Use the list button beside search to switch to a compact list showing each term, a one-line meaning and its encounter count. Click the term to expand or collapse its card, or use the speaker directly. Otter remembers your view.
 - **Add your own meaning.** In browser mode, translate first and then click Save to include the result with the sentence and source. You can also save directly, then click ＋ 添加释义 or the pencil to add or edit your own note.
 - **Find the sentence.** Search for `paws` to bring back the phrase. Search also matches words, meanings and sources. Click the speaker to hear the pronunciation. Cards show offline American IPA from the bundled [CMUdict](https://github.com/cmusphinx/cmudict), including for existing entries. Speech remains available for words outside the dictionary.
 - **Return to the article.** Click the source link at the bottom of a card. Otter opens the page and tries to locate and highlight the phrase.
 - **Delete a card.** Click the trash icon at the top right of the card, then click 确认删除. Cards for the same word in other sentences or on other pages stay in your vocabulary.
 
 <p align="center">
-  <img src="docs/screenshots/vocabulary.png" width="390" alt="Vocabulary cards for drift apart and kelp with meanings, examples, speaker buttons and source links">
+  <img src="docs/screenshots/vocabulary.png" width="390" alt="Vocabulary cards for paws and otter with levels, original sentences, encounter counts and sources">
   <img src="docs/screenshots/settings.png" width="390" alt="Settings with on-device translation selected, hover translation enabled and the backup link below">
 </p>
+
+### Meeting saved words again
+
+Save `drift apart` from the example above. On a page where the extension is active, hover over **drifted apart** in the next sentence.
+
+> The two otters slowly **drifted apart** as the tide came in.
+
+![Hovering over drifted apart reveals the saved phrase, pronunciation, original context, encounter count and actions](docs/screenshots/saved-hover.png)
+
+- **Recognize forms.** The offline index covers common verb forms, plurals, comparatives and superlatives. Saving `run` also highlights `runs`, `ran` and `running`. Saving `running` works in reverse. Longer phrases win, with exact spellings preferred for matches of equal length. Coverage is partial and the index cannot distinguish different meanings of the same spelling.
+- **Use a saved card.** Hover to see the saved meaning and sentence or play the pronunciation. Click 查看详情 to expand the text and source site. Use the numbered button to switch between contexts. Change the active card’s level or select 取消收藏 and confirm to remove just that card. Press Esc to dismiss.
+- **Track encounters.** Each matching card gains one encounter when a highlight first enters the viewport. Multiple occurrences, inflections, scrolling and redraws count once per document. Reloading or opening a new page starts a new visit. Counts appear in the hover card and vocabulary list. Mastered cards keep their counts and stop accumulating encounters.
+- **Choose where it runs.** The 高亮已收藏词汇 switch and site exclusions control matching, saved cards and counts together. Private windows skip these features. Hovering over a highlight reads local data without a model request, even when hover translation is off.
 
 ### Reading highlights and daily review
 
@@ -74,7 +87,7 @@ The screenshots use sample entries, translations and rewrites. For a custom endp
 
 **Explanation cache.** Otter shows 本地缓存 (Local cache) when it reuses an explanation for the same selection, sentence and model settings. Under 设置 → 模型直连 → 解释缓存, set the lifetime (1–365 days, default 7) and capacity (1–2,000 entries, default 200). Click 保存设置 (Save settings) to apply changes, including 恢复默认 (Restore defaults). Age is measured from creation. Otter keeps the newest explanations when the limit drops. 清除缓存 (Clear cache) takes effect immediately and leaves saved vocabulary intact.
 
-**Privacy and costs.** The key is stored unencrypted in the extension’s local settings. Direct mode sends the selection and its sentence or the draft to the provider you choose. Switching to direct mode turns hover translation off. Enabling it can trigger billable requests as you move over words. [Read the privacy guide](docs/privacy.en.md).
+**Privacy and costs.** The key is stored unencrypted in the extension’s local settings. Direct mode sends the selection and its sentence or the draft to the provider you choose. Switching to direct mode turns hover translation off. Enabling it can trigger billable requests as you move over unhighlighted words. [Read the privacy guide](docs/privacy.en.md).
 
 ## Backups and recovery
 
@@ -97,7 +110,7 @@ Otter stores vocabulary in SQLite WASM on the current browser profile’s privat
 - Otter checks for changes when you enable automatic backups, at browser startup and hourly while Chrome is running. Each profile rotates through `otter-1.db` to `otter-7.db` under its own `Otter/auto-xxxxxxxx/` folder. Manual exports are separate.
 - Confirm the download if prompted. The backup page shows the latest successful backup time and filename.
 - Files include words, meanings, sentences and source URLs. They are unencrypted and exclude your API key. Keep a copy on another trusted device. Restore only databases exported by Otter. Failed imports leave your current vocabulary intact.
-- Otter upgrades v1 SQLite databases on first use and accepts v1 backups. Existing cards start as New. New backups include mastery and the last review date and require the updated extension. Export a backup before upgrading.
+- Export a backup before upgrading. Otter upgrades v1 and v2 SQLite databases on first use and accepts both backup formats. Existing cards start at zero encounters. V1 cards start as New and v2 cards retain levels and review dates. Restoring a v3 backup with counts requires a version supporting v3.
 
 </details>
 

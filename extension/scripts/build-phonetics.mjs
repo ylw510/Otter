@@ -1,3 +1,4 @@
+import { inflectionGroups } from './inflections.mjs'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { dictionary } from 'cmu-pronouncing-dictionary'
@@ -19,3 +20,5 @@ for (const [entry, pronunciation] of Object.entries(dictionary)) {
 for (const [letter, words] of shards) {
   writeFileSync(new URL(letter + '.bin', output), gzipSync(JSON.stringify(words)))
 }
+
+writeFileSync(new URL('inflections.gz', output), gzipSync(JSON.stringify(inflectionGroups(dictionary))))

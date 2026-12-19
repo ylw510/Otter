@@ -72,7 +72,10 @@ export function WordCard({ word, compact }: Props) {
       <article className="flex items-center gap-2 px-3 hover:bg-otter-canvas">
         <button type="button" onClick={() => setExpanded(true)} aria-expanded={false}
           aria-label={`展开「${word.word}」`} className="min-w-0 flex-1 py-2.5 text-left">
-          <span lang="en" className="block truncate text-[15px]/5 font-semibold">{word.word}</span>
+          <span className="flex items-baseline gap-1.5">
+            <span lang="en" className="truncate text-[15px]/5 font-semibold">{word.word}</span>
+            {word.encounters > 0 && <span title="遇见次数" className="shrink-0 text-[11px] text-otter-subtle">{word.encounters} 次</span>}
+          </span>
           <span className="mt-0.5 block truncate text-xs/5 text-otter-muted">{summary.meaning || '暂无释义'}</span>
         </button>
         <SpeakButton text={word.word} />
@@ -183,7 +186,8 @@ export function WordCard({ word, compact }: Props) {
         </p>
       )}
       {mode === 'view' && translationMode === 'direct' && <AnalysisPanel text={word.word} sentence={sentence} />}
-      <footer className="mt-3 flex items-center gap-3 text-xs text-otter-subtle">
+      <footer className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-otter-subtle">
+        <span className="shrink-0" title="每张词卡在同一页面内最多记录一次">遇见 {word.encounters} 次</span>
         {word.source_url ? (
           <a
             href={appendReturnHighlightUrl(word.source_url, word.word)}

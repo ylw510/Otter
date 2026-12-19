@@ -6,9 +6,15 @@ export type ContentPreferences = { translationMode: TranslationMode; hoverTransl
 
 export type Mastery = 'new' | 'learning' | 'mastered'
 export type SetMasteryRequest = { id: string; mastery: Mastery; review?: boolean }
-export type HighlightTerm = { word: string; mastery: Exclude<Mastery, 'mastered'> }
+export type HighlightTerm = { id: string; forms?: string[]; word: string; mastery: Exclude<Mastery, 'mastered'> }
+
+export type HighlightCard = Pick<Word, 'id' | 'word' | 'sentence' | 'source_site' | 'created_at' | 'mastery' | 'encounters'> & {
+  meaning: string
+}
+export type HighlightAction = { id: string; action: 'remove' | Mastery }
 
 export type Word = {
+  encounters: number
   mastery: Mastery
   reviewed_on?: string
   id: string
@@ -71,6 +77,9 @@ type MessageType =
   | 'EXPLAIN_TEXT'
   | 'GET_WORDS'
   | 'GET_HIGHLIGHTS'
+  | 'GET_HIGHLIGHT_CARD'
+  | 'CHANGE_HIGHLIGHT'
+  | 'RECORD_ENCOUNTERS'
   | 'SET_MASTERY'
 
 export type Message<T = unknown> = {

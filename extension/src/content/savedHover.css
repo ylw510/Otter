@@ -1,0 +1,43 @@
+.saved-wrap {
+  position: fixed;
+  z-index: 2147483646;
+  padding-block: 7px;
+}
+.saved-card {
+  padding: 10px 15px 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-size: 14px;
+  scrollbar-width: thin;
+}
+.saved-header, .saved-title, .saved-meta, .saved-actions, .saved-pronunciation {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.saved-header {
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 12px;
+}
+.saved-header button, .saved-meta button { padding: 2px 5px; font-size: 12px; }
+.saved-header button:not(.close), .saved-meta button { color: var(--accent); }
+.saved-title { margin-top: 3px; }
+.saved-title strong { font: 700 20px/1.35 system-ui, sans-serif; }
+.saved-title span { margin-left: auto; flex: none; padding: 2px 8px; border-radius: 8px; font-size: 12px; }
+.saved-title .new { color: #914600; background: #fff4db; }
+.saved-title .learning { color: #2254ac; background: #e9f2ff; }
+.saved-title .listen { color: var(--accent); background: #eeedff; border-radius: 50%; padding: 5px; }
+.saved-card p, .saved-card blockquote { margin: 7px 0; white-space: pre-line; }
+.saved-card blockquote { border-left: 2px solid #c7d2fe; padding-left: 10px; color: var(--muted); font-size: 13px; }
+.saved-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.saved-pronunciation { flex-wrap: wrap; font-size: 13px; gap: 4px 14px; margin-top: 4px; }
+.saved-meta, .saved-pronunciation, .saved-source { color: var(--muted); }
+.saved-source, .saved-meta { font-size: 12px; }
+.saved-meta { justify-content: space-between; margin-top: 9px; flex-wrap: wrap; }
+.saved-actions { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 10px; flex-wrap: wrap; }
+.saved-actions > :first-child { margin-right: auto; padding-inline: 0; font-weight: 500; }
+.saved-actions button { padding: 6px 10px; gap: 4px; }
+.saved-actions .secondary { background: #f1f0ff; color: var(--accent); }
+.saved-actions button.danger { color: white; background: #b42343; }
+.saved-card [role=alert] { color: #b42343; font-size: 12px; }

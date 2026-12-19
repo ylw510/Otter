@@ -210,7 +210,7 @@ export function Settings() {
         <p className="text-xs text-otter-muted">优先使用本机语音，实际口音取决于系统。部分语音可能联网。</p>
       </section>
       <Toggle label="高亮已收藏词汇"
-        description="橙色标出生词，蓝色标出学习中的词。已掌握的词不再高亮。"
+        description="橙色为生词，蓝色为学习中。自动匹配常见词形，悬浮查看本地词卡。进入视野时每页计一次，已掌握后停止高亮和计数。"
         checked={config.highlightEnabled} onChange={highlightEnabled => change({ highlightEnabled })} />
       {config.highlightEnabled && host && (
         <label className="flex cursor-pointer items-center gap-2 px-2 text-xs text-otter-muted">
@@ -222,7 +222,7 @@ export function Settings() {
         </label>
       )}
       <Toggle label="悬浮翻译"
-        description={mode === 'browser' ? '鼠标停在英文单词上时显示译文' : '自动发送单词和原句，可能收费'}
+        description={mode === 'browser' ? '悬浮查看未高亮单词的译文' : '自动发送未高亮的单词和原句，可能收费'}
         checked={hoverTranslateEnabled} onChange={value => change({ hoverTranslateEnabled: value })} />
       {mode === 'direct' && (
         <Toggle label="解释后自动收藏" description="点击「解释」后保存选词、释义、原句和来源。悬浮和无痕窗口除外。"

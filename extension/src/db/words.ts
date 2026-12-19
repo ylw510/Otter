@@ -1,18 +1,20 @@
 import type { Database, Sqlite3Static, SqlValue } from '@sqlite.org/sqlite-wasm'
 import { dailyLimit, isMastery, localDay } from '../learning'
-import type { HighlightTerm, SetMasteryRequest, Word, SaveWordRequest, UpdateWordRequest } from '../types'
+import { wordMeaning } from '../utils/wordMeaning'
+import type { HighlightAction, HighlightCard, HighlightTerm, SetMasteryRequest, Word, SaveWordRequest, UpdateWordRequest } from '../types'
 import type { DatabaseInfo, ImportMode, ImportResult } from './protocol'
 
 const APP_ID = 0x4f545452 // OTTR
-const VERSION = 2
+const VERSION = 3
 const ORIGINAL_COLUMNS = 'id, word, sentence, translation, explanation, source_url, source_site, source_title, created_at'
-const COLUMNS = `${ORIGINAL_COLUMNS}, mastery, reviewed_on`
-const INSERT = `INSERT INTO words (${COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?)`
+const V2_COLUMNS = `${ORIGINAL_COLUMNS}, mastery, reviewed_on`
+const COLUMNS = `${V2_COLUMNS}, encounters`
+const INSERT = `INSERT INTO words (${COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`
 const CHANGE = 'UPDATE meta SET revision = lower(hex(randomblob(16)))'
 
 function checkVersion(db: Database) {
   const version = db.selectValue('PRAGMA user_version')
-  if (db.selectValue('PRAGMA application_id') !== APP_ID || (version !== 1 && version !== VERSION)) {
+  if (db.selectValue('PRAGMA application_id') !== APP_ID || (version !== 1 && version !== 2 && version !== VERSION)) {
     throw new Error('请选择当前版本的 Otter 数据库文件')
   }
   return version
@@ -36,8 +38,9 @@ function bindings(w: Word) {
       (!/^\d{4}-\d{2}-\d{2}$/.test(w.reviewed_on) || localDay(new Date(w.reviewed_on + 'T12:00:00')) !== w.reviewed_on))) {
     throw new Error('掌握程度或复习日期无效')
   }
+  if (!Number.isSafeInteger(w.encounters) || w.encounters < 0) throw new Error('遇见次数无效')
   return [w.id, w.word, w.sentence ?? null, w.translation ?? null, w.explanation ?? null,
-    w.source_url ?? null, w.source_site ?? null, w.source_title ?? null, w.created_at, w.mastery, w.reviewed_on ?? null]
+    w.source_url ?? null, w.source_site ?? null, w.source_title ?? null, w.created_at, w.mastery, w.reviewed_on ?? null, w.encounters]
 }
 
 // Keep the original DDL intact: restore compares sqlite_schema, including SQL text.
@@ -53,23 +56,33 @@ const CREATE_V1 = `
       INSERT INTO meta VALUES ('');
     `
 
+const MIGRATE_V2 = `
+  ALTER TABLE words ADD COLUMN mastery TEXT NOT NULL DEFAULT 'new' CHECK (mastery IN ('new','learning','mastered'));
+  ALTER TABLE words ADD COLUMN reviewed_on TEXT;
+  PRAGMA user_version=2;
+`
+
 export function openWords(sqlite: Sqlite3Static, db: Database) {
   db.exec('PRAGMA trusted_schema=OFF; PRAGMA secure_delete=ON; PRAGMA synchronous=FULL;')
   if (db.selectValue('PRAGMA page_count') === 0) {
     db.transaction(() => db.exec(CREATE_V1))
   }
-  if (checkVersion(db) === 1) {
-    db.transaction(() => db.exec(`
-      ALTER TABLE words ADD COLUMN mastery TEXT NOT NULL DEFAULT 'new' CHECK (mastery IN ('new','learning','mastered'));
-      ALTER TABLE words ADD COLUMN reviewed_on TEXT;
-      PRAGMA user_version=${VERSION};
-    `))
+  const version = checkVersion(db)
+  if (version < VERSION) {
+    db.transaction(() => {
+      if (version === 1) db.exec(MIGRATE_V2)
+      db.exec(`
+        ALTER TABLE words ADD COLUMN encounters INTEGER NOT NULL DEFAULT 0 CHECK (encounters BETWEEN 0 AND 9007199254740991);
+        PRAGMA user_version=${VERSION};
+      `)
+    })
   }
 
-  function originalSchema() {
+  function originalSchema(version: number) {
     const reference = new sqlite.oo1.DB(':memory:')
     try {
       reference.exec(CREATE_V1)
+      if (version === 2) reference.exec(MIGRATE_V2)
       return schema(reference)
     } finally {
       reference.close()
@@ -96,9 +109,10 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
       const rc = capi.sqlite3_deserialize(source, 'main', ptr, data.length, data.length, capi.SQLITE_DESERIALIZE_READONLY)
       if (rc !== capi.SQLITE_OK) throw new Error('无法读取数据库')
       source.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON;')
-      const legacy = checkVersion(source) === 1
-      const columns = legacy ? ORIGINAL_COLUMNS + ", 'new' AS mastery, NULL AS reviewed_on" : COLUMNS
-      if (schema(source) !== (legacy ? originalSchema() : schema(db)) || source.selectValue('PRAGMA integrity_check') !== 'ok') {
+      const version = checkVersion(source)
+      const columns = version === 1 ? ORIGINAL_COLUMNS + ", 'new' AS mastery, NULL AS reviewed_on, 0 AS encounters"
+        : version === 2 ? V2_COLUMNS + ', 0 AS encounters' : COLUMNS
+      if (schema(source) !== (version < VERSION ? originalSchema(version) : schema(db)) || source.selectValue('PRAGMA integrity_check') !== 'ok') {
         throw new Error('数据库结构不符或文件损坏')
       }
       return db.transaction(() => {
@@ -134,8 +148,39 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
     restore,
     list: () => db.selectObjects(`SELECT ${COLUMNS} FROM words ORDER BY created_at DESC, id DESC`).map(asWord),
     highlights: () => db.selectObjects(
-      "SELECT DISTINCT word, mastery FROM words WHERE mastery != 'mastered'",
-    ) as HighlightTerm[],
+      "SELECT id, word, mastery FROM words WHERE mastery != 'mastered' ORDER BY mastery='new' DESC, created_at DESC, id DESC",
+    ) as Omit<HighlightTerm, 'forms'>[],
+    highlightCard(id: string): HighlightCard {
+      const row = db.selectObject(`SELECT ${COLUMNS} FROM words WHERE id=? AND mastery!='mastered'`, [id])
+      if (!row) throw new Error('这条收藏已删除或已掌握')
+      const card = asWord(row)
+      const { word, sentence, source_site, created_at, mastery, encounters } = card
+      return { id, word, sentence, source_site, created_at, mastery, encounters, meaning: wordMeaning(card) }
+    },
+    changeHighlight({ id, action }: HighlightAction) {
+      if (action !== 'remove' && !isMastery(action)) throw new Error('无效的词卡操作')
+      return db.transaction(() => {
+        if (action === 'remove') {
+          db.exec("DELETE FROM words WHERE id=? AND mastery!='mastered'", { bind: [id] })
+        } else {
+          db.exec("UPDATE words SET mastery=? WHERE id=? AND mastery!='mastered'", { bind: [action, id] })
+        }
+        if (!db.changes()) throw new Error('这条收藏已删除或已掌握')
+        db.exec(CHANGE)
+        return true
+      })
+    },
+    recordEncounters(ids: string[]) {
+      if (!ids.length) return 0
+      return db.transaction(() => {
+        const params = ids.map(() => '?').join(',')
+        db.exec(`UPDATE words SET encounters=encounters+1 WHERE id IN (${params})
+          AND mastery!='mastered' AND encounters<9007199254740991`, { bind: ids })
+        const count = db.changes()
+        if (count) db.exec(CHANGE)
+        return count
+      })
+    },
     setMastery({ id, mastery, review }: SetMasteryRequest) {
       if (!isMastery(mastery)) throw new Error('无效的掌握程度')
       return db.transaction(() => {
@@ -155,7 +200,7 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
     },
     create(input: SaveWordRequest) {
       const word: Word = {
-        id: crypto.randomUUID(), mastery: 'new', created_at: Date.now(), word: input.word.trim(),
+        id: crypto.randomUUID(), mastery: 'new', encounters: 0, created_at: Date.now(), word: input.word.trim(),
         sentence: input.sentence, explanation: input.explanation?.trim() || undefined,
         source_url: /^https?:\/\//i.test(input.source_url) ? input.source_url : undefined,
         source_site: input.source_site, source_title: input.source_title,

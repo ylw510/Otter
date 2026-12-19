@@ -5,7 +5,7 @@
 ## Translation
 
 - Browser mode may download language packs. Translation runs on device without automatic remote fallback.
-- Direct mode sends selections with nearby text or input for rewriting to the chosen model provider. Enabling hover sends words and context automatically and can incur charges. Choose a trusted provider.
+- Direct mode sends selections with nearby text or input for rewriting to the chosen model provider. Hover translation can automatically send unhighlighted words and context and can incur charges. Choose a trusted provider.
 - Clicking 刷新列表 (Refresh list) sends the key currently entered to the selected provider to request model IDs. It sends no page content and does not save your settings.
 - For DeepSeek, clicking 查询 API 余额 (Check API balance) sends the saved key to the official DeepSeek balance endpoint. This check sends no page content. Results appear only in Settings and are never stored or backed up.
 - API keys are stored unencrypted in local extension settings. Access is restricted to trusted extension contexts. Switching modes retains the key. To remove it, clear the key field, choose browser mode and save.
@@ -17,7 +17,9 @@ Otter uses browser speech synthesis and prefers local voices matching the select
 
 ## Highlights and reviews
 
-Highlights are enabled by default on regular HTTP and HTTPS pages. Content scripts match unmastered terms and levels locally. Highlighting sends no page content to a model. Sites may detect which text is highlighted. Disable this feature globally or per host in Settings. Excluded hostnames stay in local settings. Private windows skip vocabulary highlights. Database backups include mastery levels and the last review date.
+Highlights are enabled by default on regular HTTP and HTTPS pages. Content scripts match unmastered terms and levels locally. Highlighting sends no page content to a model. Sites may detect which text is highlighted. Disable this feature globally or per host in Settings. Excluded hostnames stay in local settings. Private windows and excluded sites skip saved-card previews and encounter counts.
+
+Inflection matching uses a bundled index. Hovering over a highlight reads a single local card’s definition, original sentence, source site, save date and learning state without contacting a model. IPA comes from the offline dictionary. The set of cards already counted in a document stays in memory. Only the cumulative count is stored. Otter keeps no encounter URLs, page text or timestamps for individual visits. Database backups include mastery levels, last review dates and counts.
 
 ## Storage and downloads
 

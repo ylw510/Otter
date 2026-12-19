@@ -1,3 +1,4 @@
+import { handleReading } from './reading'
 import { pronunciation } from '../utils/pronunciation'
 import { cachedExplanation, trimExplanationCache } from './explanationCache'
 import { handleTranslation } from './translation'
@@ -66,12 +67,11 @@ async function handleMessage(message: Message | BackupCommand, sender: chrome.ru
       notifyWordsChanged()
       return word
     }
-    case 'GET_HIGHLIGHTS': {
-      if (!sender.tab || sender.tab.incognito || !sender.url || !/^https?:\/\//i.test(sender.url)) return []
-      const config = await loadAppConfig()
-      if (!config.highlightEnabled || config.excludedHosts.includes(new URL(sender.url).hostname)) return []
-      return database({ type: 'GET_HIGHLIGHTS' })
-    }
+    case 'GET_HIGHLIGHTS':
+    case 'GET_HIGHLIGHT_CARD':
+    case 'CHANGE_HIGHLIGHT':
+    case 'RECORD_ENCOUNTERS':
+      return handleReading(message, sender)
     case 'GET_WORDS':
       if (!extensionPage) throw new Error('仅允许在扩展内查看词库')
       return database({ type: 'GET_WORDS' })

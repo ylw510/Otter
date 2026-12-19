@@ -1,3 +1,4 @@
+@import "./savedHover.css";
 @import "../analysis.css";
 :host {
   all: initial;

@@ -1,3 +1,4 @@
+import { formatSummary, type Topic } from '../analysis'
 import { validateDirect, type DirectConfig } from '../config/direct'
 import { DEFAULT_STYLES, type ExplainRequest, type RewriteRequest } from '../types'
 
@@ -65,13 +66,33 @@ async function complete(cfg: DirectConfig, system: string, input: { text: string
   return content.trim()
 }
 
+const instructions: Record<Topic, string> = {
+  collocations: '给出三个符合当前词义的常用英文搭配及中文释义，每行一个。',
+  etymology: '简述有可靠依据的词根、词缀和词源。不确定时说明，不要臆造拆分或历史。',
+  synonyms: '比较两个常见近义词与选词的语义或使用场合，给出简短对比例子。',
+  examples: '写两个使用当前词义的自然英文例句，各附中文翻译。',
+  memory: '给一个具体易记的联想方法。明确区分联想和真实词源。',
+  lemma: '给出原形，如 running → run，并解释原句中的词性和变化。短语保留完整结构。',
+  family: '列出常见同词族词形、各自词性与中文含义，避免生造词。',
+  register: '说明原句中的正式程度、感情色彩、适用场景和可能的语气风险。',
+  phrase: '判断原句中选词是否属于固定搭配或短语动词，给出完整表达及含义。证据不足时说明。',
+}
+
 export function createDirectClient(cfg: DirectConfig) {
   return {
-    async explain({ text, sentence }: ExplainRequest) {
-      const explanation = await complete(cfg,
-        'Explain the English selection in concise Chinese, including its meaning in the given sentence and one short English example. Plain text only.',
-        { text, sentence: sentence?.slice(0, 5000) })
-      return { explanation }
+    async explain({ text, sentence, topic }: ExplainRequest) {
+      const input = { text, sentence: sentence?.slice(0, 5000) }
+      if (topic !== undefined) {
+        if (!Object.hasOwn(instructions, topic)) throw new Error('未知的解析项目')
+        const explanation = await complete(cfg,
+          '针对所选英文及其语境，仅用简洁中文和必要的英文回答以下一项。使用纯文本，不加标题或 Markdown。' +
+          instructions[topic], input)
+        return { explanation }
+      }
+      const reply = await complete(cfg,
+        'Explain the selected English text in Simplified Chinese. Return only a JSON object with string fields pos (part of speech abbreviation such as n. or v., blank for sentences), meaning (brief definition or faithful sentence translation), context (one short sentence explaining usage here, blank if no useful context). No examples, markdown or other fields.',
+        input)
+      return { explanation: formatSummary(reply) }
     },
     async rewrite({ text, styles = DEFAULT_STYLES }: RewriteRequest) {
       const requested = DEFAULT_STYLES.filter(style => styles.includes(style))

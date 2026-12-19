@@ -170,3 +170,31 @@ it('keeps the explanation visible when the database fails and retries from cache
   expect(await handleTranslation(config, click)).toEqual({ ...answer, saved: true, cached: true })
   expect(send).toHaveBeenCalledTimes(1)
 })
+
+it('separates each on-demand analysis from the saved definition and never saves a topic', async () => {
+  const save = vi.spyOn(database, 'saveVocabulary')
+  const detail = { ...click, payload: { ...payload, topic: 'lemma' as const } }
+  send.mockResolvedValueOnce(Response.json({ choices: [{ message: { content: 'billows → billow' } }] }))
+  expect(await handleTranslation(config, detail)).toEqual({ explanation: 'billows → billow' })
+  expect(await cachedExplanation(direct, payload)).toBeUndefined()
+  expect(await handleTranslation(config, detail)).toMatchObject({ cached: true })
+  expect(save).not.toHaveBeenCalled()
+  expect(send).toHaveBeenCalledTimes(1)
+  const request = JSON.parse(send.mock.calls[0][1].body)
+  expect(JSON.parse(request.messages[1].content)).toEqual(payload)
+  expect(request.messages[0].content).toContain('原形')
+  await handleTranslation(config, { ...detail, payload: { ...payload, topic: 'family' } })
+  await handleTranslation(config, message)
+  expect(send).toHaveBeenCalledTimes(3)
+  expect(await cachedExplanation(direct, payload)).toBe(answer.explanation)
+  expect(save).not.toHaveBeenCalled()
+})
+
+it('rejects unknown or hover-triggered analysis and keeps private lookups out of the cache', async () => {
+  const topic = { ...message, payload: { ...payload, topic: 'phrase' } }
+  await expect(handleTranslation(config, { ...topic, hover: true })).rejects.toThrow('无效')
+  await expect(handleTranslation(config, { ...message, payload: { ...payload, topic: 'constructor' } })).rejects.toThrow('无效')
+  expect(send).not.toHaveBeenCalled()
+  await handleTranslation(config, topic, true)
+  expect(store).toEqual({})
+})

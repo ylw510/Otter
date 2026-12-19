@@ -1,12 +1,14 @@
+import { defaultSpeech } from '../utils/speakText'
 import type { ContentPreferences, ExplainRequest, ExplainResponse } from '../types'
 import { siteLabel } from '../utils/dom'
 import { translateInBrowser } from './browserTranslator'
 
-export const preferences: ContentPreferences = { translationMode: 'browser', hoverTranslateEnabled: false }
+export const preferences: ContentPreferences = { speech: defaultSpeech, translationMode: 'browser', hoverTranslateEnabled: false }
 
 export function initPreferences(onChange: () => void) {
   const update = (value: ContentPreferences) => {
     if (!value?.translationMode) return
+    preferences.speech = value.speech ?? defaultSpeech
     preferences.translationMode = value.translationMode
     preferences.hoverTranslateEnabled = value.hoverTranslateEnabled
     onChange()

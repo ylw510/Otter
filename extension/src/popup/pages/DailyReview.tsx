@@ -44,7 +44,7 @@ function RecallCard({ word }: { word: Word }) {
           <Phonetic text={word.word} />
         </div>
         {word.sentence && word.sentence.trim() !== word.word.trim() && (
-          <p lang="en" className="mb-3 rounded-xl bg-otter-canvas p-3 text-sm leading-relaxed text-otter-muted">{word.sentence}</p>
+          <p lang="en" className="mb-3 rounded-xl bg-otter-canvas p-3 text-sm leading-relaxed text-otter-muted">{word.sentence}<SpeakButton text={word.sentence} sentence /></p>
         )}
         {revealed && <p role="status" className="whitespace-pre-line text-sm leading-relaxed">
           {meaning || '这张词卡还没有释义。可以先自评，稍后在词库中补充。'}

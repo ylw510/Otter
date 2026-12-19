@@ -1,4 +1,9 @@
 const paths = {
+  speaker: 'M11 5 6 9H3v6h3l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7M18 6a9 9 0 0 1 0 12',
+  copy: 'M9 9h12v12H9zM5 15H3V3h12v2',
+  chevron: 'm6 9 6 6 6-6',
+  list: 'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11',
+  cards: 'M4 4h16v6H4zM4 14h16v6H4z',
   download: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
   upload: 'M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5',
   review: 'M3 11a9 9 0 1 1 2 7M3 4v7h7M12 7v5l3 2',

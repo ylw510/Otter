@@ -1,3 +1,4 @@
+import { pronunciation } from '../utils/pronunciation'
 import { cachedExplanation, trimExplanationCache } from './explanationCache'
 import { handleTranslation } from './translation'
 import { contentPreferences, loadAppConfig } from '../config/appConfig'
@@ -28,6 +29,8 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
 async function handleMessage(message: Message | BackupCommand, sender: chrome.runtime.MessageSender) {
   const extensionPage = sender.url?.split('#')[0] === chrome.runtime.getURL('src/popup/index.html')
   switch (message.type) {
+    case 'PRONUNCIATION':
+      return typeof message.payload === 'string' ? pronunciation(message.payload) : ''
     case 'GET_PREFERENCES':
       return contentPreferences(await loadAppConfig())
     case 'REWRITE_TEXT':

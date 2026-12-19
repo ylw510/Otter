@@ -3,7 +3,7 @@ import { gzipSync } from 'node:zlib'
 import { dictionary } from 'cmu-pronouncing-dictionary'
 import { toIpa } from './phonetics.mjs'
 
-// Load only the initials needed by the popup. No dictionary code runs on web pages.
+// Load only the initials needed by the popup or service worker. No dictionary code runs on web pages.
 const output = new URL('../public/phonetics/', import.meta.url)
 mkdirSync(output, { recursive: true })
 const shards = new Map()

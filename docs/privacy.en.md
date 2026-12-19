@@ -9,6 +9,11 @@
 - Clicking 刷新列表 (Refresh list) sends the key currently entered to the selected provider to request model IDs. It sends no page content and does not save your settings.
 - For DeepSeek, clicking 查询 API 余额 (Check API balance) sends the saved key to the official DeepSeek balance endpoint. This check sends no page content. Results appear only in Settings and are never stored or backed up.
 - API keys are stored unencrypted in local extension settings. Access is restricted to trusted extension contexts. Switching modes retains the key. To remove it, clear the key field, choose browser mode and save.
+- Selecting a topic under AI 深度解析 sends the term and sentence to your configured provider on a cache miss. Topic responses share the explanation cache limits and stay separate from saved meanings.
+
+## Speech and copying
+
+Otter uses browser speech synthesis and prefers local voices matching the selected accent. Some system voices may send spoken text to an online service. Automatic reading is off by default. Clicking 复制 writes the selection to the clipboard. Otter does not read clipboard contents. Speech and view preferences stay local.
 
 ## Highlights and reviews
 

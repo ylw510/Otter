@@ -23,8 +23,11 @@ Try the sentence from the screenshot. Select **drift apart**, click 翻译 (Tran
 
 > Otters are less likely to **drift apart** when they hold paws.
 
+Use the speaker on the selection menu to hear the selection, 原句 to hear the full sentence, or 复制 to copy the selection. Under 设置 → 英文朗读, preview US or UK English and adjust the speed (0.5–2×), then click 保存设置. Automatic reading is off by default. Cards and daily reviews use the same voice preferences. Offline IPA remains American.
+
 Click the Otter toolbar icon to open 我的词汇 (My vocabulary).
 
+- **Browse faster.** Use the list button beside search to switch to a compact list showing each term and a one-line meaning. Click the term to expand or collapse its card, or use the speaker directly. Otter remembers your view.
 - **Add your own meaning.** In browser mode, translate first and then click Save to include the result with the sentence and source. You can also save directly, then click ＋ 添加释义 or the pencil to add or edit your own note.
 - **Find the sentence.** Search for `paws` to bring back the phrase. Search also matches words, meanings and sources. Click the speaker to hear the pronunciation. Cards show offline American IPA from the bundled [CMUdict](https://github.com/cmusphinx/cmudict), including for existing entries. Speech remains available for words outside the dictionary.
 - **Return to the article.** Click the source link at the bottom of a card. Otter opens the page and tries to locate and highlight the phrase.
@@ -48,7 +51,8 @@ Use a model when you need an explanation tailored to a sentence or want to compa
 
 1. Open **设置 → 模型直连** (Settings → Direct model access). Select OpenAI, DeepSeek or a custom OpenAI Chat Completions-compatible provider. Enter your API key, choose a model from the 模型名称 dropdown, then click 保存设置 (Save settings).
 2. **While reading**, select a phrase and click 解释 (Explain). By default, Otter saves the selection, explanation, sentence and source to your vocabulary when the explanation succeeds, including cache hits. Look for 已保存 (Saved).
-3. **While writing**, enter English text in a supported field and click **✦** in the lower-right corner. Compare professional, idiomatic, casual and tech-post versions. Click 替换原文 (Replace original) to apply a suggestion, or close the panel to keep your draft.
+3. **Explore a word.** Start with the part of speech, short definition and contextual meaning. Expand AI 深度解析 on a card or in the selection popup. Choose collocations, roots and origins, synonyms, examples, a memory aid, base form, word family, tone or phrase detection. Each topic has its own cache entry. Opening an uncached topic can incur a model charge. Details leave saved meanings intact.
+4. **While writing**, enter English text in a supported field and click **✦** in the lower-right corner. Compare professional, idiomatic, casual and tech-post versions. Click 替换原文 (Replace original) to apply a suggestion, or close the panel to keep your draft.
 
 <table>
   <tr><th>Configure the model</th><th>Explain selections and rewrite text</th></tr>

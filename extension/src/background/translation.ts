@@ -1,3 +1,4 @@
+import { topics } from '../analysis'
 import type { AppConfig } from '../config/appConfig'
 import type { ExplainRequest, Message, RewriteRequest } from '../types'
 import { saveVocabulary } from './database'
@@ -14,10 +15,13 @@ export async function handleTranslation(cfg: AppConfig, message: Message, incogn
   try {
     if (message.type === 'EXPLAIN_TEXT') {
       const input = message.payload as ExplainRequest
+      if (input.topic !== undefined && (message.hover || typeof input.topic !== 'string' || !Object.hasOwn(topics, input.topic))) {
+        throw new Error('无效的深度解析请求')
+      }
       if (incognito) return await client.explain(input)
       const result = await explainOnce(cfg.direct, input, () => client.explain(input))
       // A hover and a click may share a request. Only the click carries the page source.
-      if (!cfg.autoSaveOnExplain || message.hover || !message.source || !result.explanation.trim()) return result
+      if (input.topic || !cfg.autoSaveOnExplain || message.hover || !message.source || !result.explanation.trim()) return result
       try {
         await saveVocabulary({
           ...message.source, word: input.text, sentence: input.sentence, explanation: result.explanation,

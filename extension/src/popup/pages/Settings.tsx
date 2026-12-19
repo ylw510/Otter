@@ -68,6 +68,7 @@ function Toggle({ label, description, checked, onChange }: {
 }
 
 export function Settings() {
+  const [host, setHost] = useState('')
   const [config, setConfig] = useState<AppConfig>()
   const [saveState, setSaveState] = useState<'initial' | 'edited' | 'saved'>('initial')
   const [cleared, setCleared] = useState(false)
@@ -75,6 +76,9 @@ export function Settings() {
   const [error, setError] = useState('')
 
   useEffect(() => {
+    void chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+      if (tab?.url && /^https?:\/\//i.test(tab.url)) setHost(new URL(tab.url).hostname)
+    }).catch(() => { /* no accessible site */ })
     void loadAppConfig().then(setConfig).catch(() => setError('无法读取设置，请重新加载扩展'))
   }, [])
 
@@ -176,6 +180,18 @@ export function Settings() {
         </>}
 
       </div>
+      <Toggle label="高亮已收藏词汇"
+        description="橙色标出生词，蓝色标出学习中的词。已掌握的词不再高亮。"
+        checked={config.highlightEnabled} onChange={highlightEnabled => change({ highlightEnabled })} />
+      {config.highlightEnabled && host && (
+        <label className="flex cursor-pointer items-center gap-2 px-2 text-xs text-otter-muted">
+          <input type="checkbox" className="accent-otter-accent"
+            checked={config.excludedHosts.includes(host)}
+            onChange={e => change({ excludedHosts: e.target.checked
+              ? [...config.excludedHosts, host] : config.excludedHosts.filter(h => h !== host) })} />
+          <span className="break-all">在 {host} 停用高亮</span>
+        </label>
+      )}
       <Toggle label="悬浮翻译"
         description={mode === 'browser' ? '鼠标停在英文单词上时显示译文' : '自动发送单词和原句，可能收费'}
         checked={hoverTranslateEnabled} onChange={value => change({ hoverTranslateEnabled: value })} />

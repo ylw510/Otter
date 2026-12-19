@@ -17,6 +17,7 @@
     {
       "matches": ["<all_urls>"],
       "js": ["src/content/inject.ts"],
+      "css": ["src/content/vocabularyHighlight.css"],
       "run_at": "document_idle"
     }
   ],

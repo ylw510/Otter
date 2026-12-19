@@ -1,7 +1,7 @@
-import type { SaveWordRequest, Word } from '../types'
+import type { SetMasteryRequest, SaveWordRequest, Word } from '../types'
 import type { DbCommand } from '../db/protocol'
 
-type WordCommand = Extract<DbCommand, { type: 'GET_WORDS' | 'SAVE_WORD' | 'UPDATE_WORD' | 'DELETE_WORD' }>
+type WordCommand = Extract<DbCommand, { type: 'GET_WORDS' | 'SAVE_WORD' | 'UPDATE_WORD' | 'DELETE_WORD' | 'SET_MASTERY' }>
 const RELOAD = '扩展已重新加载，请刷新本页面后再试（Extension context invalidated）。'
 
 async function request(command: WordCommand): Promise<unknown> {
@@ -28,7 +28,7 @@ async function request(command: WordCommand): Promise<unknown> {
   }
 }
 
-async function writeWord(command: Extract<WordCommand, { type: 'SAVE_WORD' | 'UPDATE_WORD' }>): Promise<Word> {
+async function writeWord(command: Extract<WordCommand, { type: 'SAVE_WORD' | 'UPDATE_WORD' | 'SET_MASTERY' }>): Promise<Word> {
   const result = await request(command)
   if (!result || typeof result !== 'object' ||
       !('id' in result) || typeof result.id !== 'string' || !result.id ||
@@ -44,6 +44,10 @@ export function saveWord(payload: SaveWordRequest) {
 
 export function updateWord(id: string, translation: string) {
   return writeWord({ type: 'UPDATE_WORD', payload: { id, translation } })
+}
+
+export function setMastery(payload: SetMasteryRequest) {
+  return writeWord({ type: 'SET_MASTERY', payload })
 }
 
 export async function deleteWord(id: string): Promise<void> {

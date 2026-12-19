@@ -3,7 +3,13 @@ import { readCacheSettings, validateCacheSettings, type CacheSettings } from './
 import type { ContentPreferences } from '../types'
 import { providerDefaults, type DirectConfig } from './direct'
 
-export type AppConfig = ContentPreferences & { direct: DirectConfig; cache: CacheSettings; autoSaveOnExplain: boolean }
+export type AppConfig = ContentPreferences & {
+  direct: DirectConfig
+  cache: CacheSettings
+  autoSaveOnExplain: boolean
+  highlightEnabled: boolean
+  excludedHosts: string[]
+}
 
 function str(v: unknown): string {
   return typeof v === 'string' ? v.trim() : ''
@@ -15,6 +21,7 @@ export function contentPreferences(cfg: AppConfig): ContentPreferences {
 
 export async function loadAppConfig(): Promise<AppConfig> {
   const r = await chrome.storage.local.get(Object.values(keys))
+  const excluded = r[keys.excludedHosts]
   const translationMode = r[keys.translationMode] === 'direct' ? 'direct' : 'browser'
   const saved = r[keys.direct] as Partial<DirectConfig> | undefined
   let direct = providerDefaults('openai')
@@ -26,6 +33,8 @@ export async function loadAppConfig(): Promise<AppConfig> {
   }
 
   return {
+    highlightEnabled: r[keys.highlightEnabled] !== false,
+    excludedHosts: Array.isArray(excluded) ? excluded.filter(h => typeof h === 'string') : [],
     autoSaveOnExplain: r[keys.autoSaveOnExplain] !== false,
     cache: readCacheSettings(r[keys.cache]),
     translationMode, direct, hoverTranslateEnabled: r[keys.hoverTranslateEnabled] !== false,
@@ -36,6 +45,8 @@ export async function saveAppConfig(cfg: AppConfig): Promise<void> {
   validateCacheSettings(cfg.cache)
   await chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
   await chrome.storage.local.set({
+    [keys.highlightEnabled]: cfg.highlightEnabled,
+    [keys.excludedHosts]: cfg.excludedHosts,
     [keys.translationMode]: cfg.translationMode,
     [keys.direct]: cfg.direct,
     [keys.cache]: cfg.cache,

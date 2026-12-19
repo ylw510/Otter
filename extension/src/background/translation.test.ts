@@ -6,7 +6,7 @@ import { handleTranslation } from './translation'
 
 const cfg: AppConfig = {
   cache: defaultCache, highlightEnabled: true, excludedHosts: [],
-  autoSaveOnExplain: true,
+  autoSaveOnExplain: true, speech: { lang: 'en-US', rate: 1, auto: false },
   translationMode: 'direct',
   direct: { ...providerDefaults('deepseek'), apiKey: 'model-key' },
   hoverTranslateEnabled: false,

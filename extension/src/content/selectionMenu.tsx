@@ -1,3 +1,6 @@
+import { AnalysisPanel } from '../AnalysisPanel'
+import { splitSummary } from '../analysis'
+import { speakText } from '../utils/speakText'
 import { Icon } from '../Icon'
 /* Content script entry: exports init hook + inline UI — not Fast Refresh oriented */
 /* eslint-disable react-refresh/only-export-components */
@@ -54,6 +57,9 @@ type MenuProps = {
 function FloatingMenu({ text, sentence, top, left, above, onDone }: MenuProps) {
   const [toast, setToast] = useState<string | null>(null)
   const [isError, setIsError] = useState(false)
+  const [ipa, setIpa] = useState('')
+  const [copied, setCopied] = useState(false)
+  const [actionError, setActionError] = useState('')
   const [saving, setSaving] = useState(false)
   const [progress, setProgress] = useState('')
   const browser = preferences.translationMode === 'browser'
@@ -79,6 +85,37 @@ function FloatingMenu({ text, sentence, top, left, above, onDone }: MenuProps) {
     return () => window.clearTimeout(timer)
   }, [toast, isError, onDone])
 
+  useEffect(() => {
+    if (!copied) return
+    const timer = window.setTimeout(() => setCopied(false), 1400)
+    return () => clearTimeout(timer)
+  }, [copied])
+
+  function read(value: string) {
+    setActionError('')
+    speakText(value, preferences.speech, setActionError)
+  }
+
+  async function copy() {
+    setActionError('')
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+    } catch {
+      // Older or non-HTTPS pages may lack the async clipboard API.
+      const selection = window.getSelection()
+      if (selection?.toString().trim() === text) {
+        try {
+          if (document.execCommand('copy')) {
+            setCopied(true)
+            return
+          }
+        } catch { /* fallback unavailable */ }
+      }
+      setActionError('复制失败，请使用系统复制快捷键')
+    }
+  }
+
   const handleSave = async () => {
     setSaving(true)
     setToast(null)
@@ -102,6 +139,9 @@ function FloatingMenu({ text, sentence, top, left, above, onDone }: MenuProps) {
 
   const handleExplain = async () => {
     setToast(null)
+    setActionError('')
+    void chrome.runtime.sendMessage({ type: 'PRONUNCIATION', payload: text })
+      .then(value => { if (typeof value === 'string') setIpa(value) }).catch(() => {})
     setProgress(browser ? '正在翻译…' : '正在查询释义…')
     setResult(null)
     try {
@@ -116,13 +156,23 @@ function FloatingMenu({ text, sentence, top, left, above, onDone }: MenuProps) {
 
   const feedbackPosition = {
     '--anchor': `${left}px`,
+    maxHeight: Math.max(80, (above ? top - 20 : window.innerHeight - top - 62)),
     ...(above ? { bottom: window.innerHeight - top + 8 } : { top: top + 50 }),
   }
+  const summary = splitSummary(result?.explanation ?? '')
   const busy = saving || !!progress || (!!toast && !isError)
 
   return (
     <>
       <div className="surface tools" style={{ top, left }} onMouseDown={(e) => e.preventDefault()}>
+        <button type="button" className="read" aria-label="朗读选区" title="朗读选区"
+          onClick={e => { if (e.isTrusted) read(text) }}>
+          <Icon name="speaker" size={17} />
+        </button>
+        {sentence && sentence.trim() !== text && (
+          <button type="button" className="read" aria-label="朗读原句" title="朗读原句"
+            onClick={e => { if (e.isTrusted) read(sentence) }}>原句</button>
+        )}
         <button type="button" className="primary" title={`${APP_NAME} · 保存到词汇表`}
           disabled={busy || result?.saved} onClick={() => void handleSave()}>
           <Icon name="bookmark" size={16} /> {result?.saved ? '已保存' : saving ? '保存中' : '保存'}
@@ -130,10 +180,17 @@ function FloatingMenu({ text, sentence, top, left, above, onDone }: MenuProps) {
         <button type="button" disabled={busy} onClick={e => { if (e.isTrusted) void handleExplain() }}>
           <Icon name="book" size={16} /> {browser ? '翻译' : '解释'}
         </button>
+        <button type="button" title="复制选区" aria-label="复制选区"
+          onClick={e => { if (e.isTrusted) void copy() }}>
+          <Icon name={copied ? 'check' : 'copy'} size={15} />{copied ? '已复制' : '复制'}
+        </button>
       </div>
+      {actionError && !result && !toast && !progress && (
+        <div className="toast error" style={feedbackPosition} role="alert">{actionError}</div>
+      )}
       {progress && <div className="toast" style={feedbackPosition} role="status">{progress}</div>}
       {!toast && result && (
-        <div className="surface explanation" style={feedbackPosition} role="status">
+        <div className="surface explanation" style={feedbackPosition} aria-label="选词释义">
           <div className="heading">
             <Icon name="book" /> {text}
             {result.cached && <small>本地缓存</small>}
@@ -141,8 +198,12 @@ function FloatingMenu({ text, sentence, top, left, above, onDone }: MenuProps) {
               <Icon name="close" />
             </button>
           </div>
-          {result.explanation}
+          {ipa && <div className="phonetic">美 <span lang="en-US-fonipa">{ipa}</span></div>}
+          <div role="status">{summary.meaning}</div>
+          {summary.context && <div className="context"><strong>当前语境</strong> {summary.context}</div>}
+          {actionError && <div className="save-error" role="alert">{actionError}</div>}
           {result.saved === false && <div className="save-error" role="alert">自动收藏失败，请点击「保存」重试。</div>}
+          {!browser && <AnalysisPanel text={text} sentence={sentence} />}
         </div>
       )}
       {toast && (
@@ -194,10 +255,16 @@ export function initSelectionMenu() {
       const anchor = above ? rect.top - 50 : rect.bottom + 8
       const top = Math.max(4, Math.min(anchor, window.innerHeight - 46))
       const center = rect.left + rect.width / 2
-      const margin = Math.min(100, window.innerWidth / 2)
+      const margin = Math.min(164, window.innerWidth / 2)
       const left = Math.max(margin, Math.min(center, window.innerWidth - margin))
 
       const sentence = getContextSentence(selected)
+      const target = selection?.anchorNode?.parentElement
+      if (e.isTrusted && e.button === 0 && preferences.speech.auto && /[a-z]/i.test(selected) &&
+          !target?.closest('input,textarea,[contenteditable],[role="textbox"]') &&
+          !(e.target instanceof Element && e.target.closest('input,textarea,[contenteditable],[role="textbox"]'))) {
+        speakText(selected, preferences.speech, () => { /* manual playback reports errors */ })
+      }
       reactRoot?.render(
         <FloatingMenu
           key={JSON.stringify([selected, sentence])}

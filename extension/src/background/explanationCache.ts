@@ -15,7 +15,7 @@ function normalize(text: string) {
 async function cacheId(config: DirectConfig, input: ExplainRequest) {
   // Preserve case (US vs us) and sentence context. Never store the raw request or key.
   const identity = JSON.stringify([
-    'explain-v1', config.provider, validateDirect(config), config.model.trim(), config.apiKey.trim(),
+    'explain-v2', input.topic ?? 'summary', config.provider, validateDirect(config), config.model.trim(), config.apiKey.trim(),
     normalize(input.text), normalize(input.sentence?.slice(0, 5000) ?? ''),
   ])
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identity))

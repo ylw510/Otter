@@ -4,8 +4,13 @@ export function getContextSentence(selectedText: string, source?: Range): string
   const range = source ?? (selection?.rangeCount ? selection.getRangeAt(0) : undefined)
   if (!range) return ''
   const container = range.commonAncestorContainer
-  const parent = container.nodeType === Node.TEXT_NODE ? container.parentElement : container
+  let parent = container instanceof Element ? container : container.parentElement
   if (!parent) return ''
+  // A word inside emphasis or a link still belongs to the surrounding sentence.
+  while (parent.matches('a,b,em,i,mark,small,span,strong,u') && parent.parentElement &&
+    !parent.parentElement.matches('body,html') && !parent.hasAttribute('contenteditable')) {
+    parent = parent.parentElement
+  }
 
   const text = parent.textContent ?? ''
   const before = range.cloneRange()

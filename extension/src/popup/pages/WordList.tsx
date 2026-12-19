@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { COMPACT_VIEW } from '../../constants'
+import { defaults, ReadingPreferences } from '../readingPreferences'
 import { Icon } from '../../Icon'
 import readingOtter from '../../assets/reading-otter.svg'
 import { wordMeaning } from '../../utils/wordMeaning'
@@ -9,6 +11,28 @@ import { getWords } from '../../utils/storage'
 import { WordCard } from '../components/WordCard'
 
 export function WordList() {
+  const [preferences, setPreferences] = useState(defaults)
+  const [compact, setCompact] = useState(false)
+
+  useEffect(() => {
+    void chrome.runtime.sendMessage({ type: 'GET_PREFERENCES' })
+      .then(value => { if (value?.speech && value.translationMode) setPreferences(value) }).catch(() => {})
+    void chrome.storage.local.get(COMPACT_VIEW)
+      .then(stored => setCompact(stored[COMPACT_VIEW] === true)).catch(() => {})
+  }, [])
+
+  const toggle = () => {
+    setCompact(!compact)
+    void chrome.storage.local.set({ [COMPACT_VIEW]: !compact }).catch(() => { /* keep the session view */ })
+  }
+  return (
+    <ReadingPreferences.Provider value={preferences}>
+      <Vocabulary compact={compact} toggle={toggle} />
+    </ReadingPreferences.Provider>
+  )
+}
+
+function Vocabulary({ compact, toggle }: { compact: boolean; toggle: () => void }) {
   const [words, setWords] = useState<Word[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -123,16 +147,23 @@ export function WordList() {
             今日复习 <span>{plan.done}/{plan.total}</span>
           </button>
         </div>
-        <div className="relative">
-          <span className="absolute top-1/2 left-3 -translate-y-1/2 text-otter-subtle">
-            <Icon name="search" />
-          </span>
-          <input type="search" aria-label="搜索词汇" placeholder="搜索单词、释义、原句或来源"
-            className="field pr-11 pl-10" value={query} onChange={(e) => setQuery(e.target.value)} />
-          <button type="button" onClick={() => setOldestFirst(!oldestFirst)}
-            className="absolute top-1/2 right-1.5 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-otter-muted hover:bg-otter-tint hover:text-otter-accent"
-            aria-label={oldestFirst ? '最早收藏' : '最新收藏'} title={oldestFirst ? '最早收藏优先，点击切换' : '最新收藏优先，点击切换'}>
-            <span className={oldestFirst ? '-scale-y-100' : ''}><Icon name="sort" size={17} /></span>
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <span className="absolute top-1/2 left-3 -translate-y-1/2 text-otter-subtle">
+              <Icon name="search" />
+            </span>
+            <input type="search" aria-label="搜索词汇" placeholder="搜索单词、释义或原句"
+              className="field pr-11 pl-10" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <button type="button" onClick={() => setOldestFirst(!oldestFirst)}
+              className="absolute top-1/2 right-1.5 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-otter-muted hover:bg-otter-tint hover:text-otter-accent"
+              aria-label={oldestFirst ? '最早收藏' : '最新收藏'} title={oldestFirst ? '最早收藏优先，点击切换' : '最新收藏优先，点击切换'}>
+              <span className={oldestFirst ? '-scale-y-100' : ''}><Icon name="sort" size={17} /></span>
+            </button>
+          </div>
+          <button type="button" onClick={toggle} aria-label={compact ? '切换到卡片视图' : '切换到紧凑列表'}
+            title={compact ? '切换到卡片视图' : '切换到紧凑列表'}
+            className="grid size-10 shrink-0 place-items-center rounded-xl border border-otter-border bg-white text-otter-accent hover:bg-otter-tint">
+            <Icon name={compact ? 'cards' : 'list'} size={19} />
           </button>
         </div>
         <div className="mt-2.5 flex justify-between gap-1" role="group" aria-label="按掌握程度筛选">
@@ -146,10 +177,12 @@ export function WordList() {
         </div>
       </div>
       {results.length ? (
-        <ul className="space-y-3 overflow-y-auto px-4 pb-4 [scrollbar-width:thin]">
+        <ul className={`overflow-y-auto [scrollbar-width:thin] ${compact
+          ? 'mx-4 mb-4 divide-y divide-otter-border rounded-2xl border border-otter-border bg-white'
+          : 'space-y-3 px-4 pb-4'}`}>
           {results.map((word) => (
             <li key={word.id}>
-              <WordCard word={word} />
+              <WordCard word={word} compact={compact} />
             </li>
           ))}
         </ul>

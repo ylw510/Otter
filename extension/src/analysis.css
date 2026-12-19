@@ -1,0 +1,34 @@
+.otter-analysis {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: normal;
+  color: #1c213b;
+}
+.otter-analysis summary, .otter-topic > button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: start;
+  gap: 6px;
+  padding: 7px 9px;
+  cursor: pointer;
+  border-radius: 8px;
+  color: #535d77;
+  font: 500 13px/18px system-ui, sans-serif;
+}
+.otter-analysis summary {
+  width: fit-content;
+  color: #5045c8;
+  background: #f1f0ff;
+  font-weight: 600;
+}
+.otter-analysis summary::-webkit-details-marker { display: none; }
+.otter-analysis summary:hover, .otter-topic > button:hover { background: #eeedff; }
+.otter-analysis small { display: block; margin: 7px 3px; color: #667089; font-size: 11px; }
+.otter-topic { border-top: 1px solid #eef0f5; }
+.otter-topic > button svg { margin-left: auto; }
+.otter-analysis[open] summary svg:last-child, .otter-topic > button[aria-expanded=true] svg { transform: rotate(180deg); }
+.otter-topic p { margin: 0; padding: 4px 9px 10px; white-space: pre-line; }
+.otter-topic p[role="alert"] { color: #b42343; }
+.otter-topic p button { padding: 0 4px; color: #5045c8; text-decoration: underline; }

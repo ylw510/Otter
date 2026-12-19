@@ -1,3 +1,4 @@
+import { readSpeech } from '../utils/speakText'
 import { STORAGE_KEYS as keys } from '../constants'
 import { readCacheSettings, validateCacheSettings, type CacheSettings } from './cache'
 import type { ContentPreferences } from '../types'
@@ -16,7 +17,7 @@ function str(v: unknown): string {
 }
 
 export function contentPreferences(cfg: AppConfig): ContentPreferences {
-  return { translationMode: cfg.translationMode, hoverTranslateEnabled: cfg.hoverTranslateEnabled }
+  return { speech: cfg.speech, translationMode: cfg.translationMode, hoverTranslateEnabled: cfg.hoverTranslateEnabled }
 }
 
 export async function loadAppConfig(): Promise<AppConfig> {
@@ -33,6 +34,7 @@ export async function loadAppConfig(): Promise<AppConfig> {
   }
 
   return {
+    speech: readSpeech(r[keys.speech]),
     highlightEnabled: r[keys.highlightEnabled] !== false,
     excludedHosts: Array.isArray(excluded) ? excluded.filter(h => typeof h === 'string') : [],
     autoSaveOnExplain: r[keys.autoSaveOnExplain] !== false,
@@ -45,6 +47,7 @@ export async function saveAppConfig(cfg: AppConfig): Promise<void> {
   validateCacheSettings(cfg.cache)
   await chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
   await chrome.storage.local.set({
+    [keys.speech]: readSpeech(cfg.speech),
     [keys.highlightEnabled]: cfg.highlightEnabled,
     [keys.excludedHosts]: cfg.excludedHosts,
     [keys.translationMode]: cfg.translationMode,

@@ -1,5 +1,8 @@
+import type { Topic } from '../analysis'
+import type { SpeechSettings } from '../utils/speakText'
+
 export type TranslationMode = 'browser' | 'direct'
-export type ContentPreferences = { translationMode: TranslationMode; hoverTranslateEnabled: boolean }
+export type ContentPreferences = { translationMode: TranslationMode; hoverTranslateEnabled: boolean; speech: SpeechSettings }
 
 export type Mastery = 'new' | 'learning' | 'mastered'
 export type SetMasteryRequest = { id: string; mastery: Mastery; review?: boolean }
@@ -20,6 +23,7 @@ export type Word = {
 }
 
 export type ExplainRequest = {
+  topic?: Topic
   text: string
   sentence?: string
 }
@@ -58,6 +62,7 @@ export type UpdateWordRequest = {
 export type DeleteWordRequest = { id: string }
 
 type MessageType =
+  | 'PRONUNCIATION'
   | 'GET_PREFERENCES'
   | 'SAVE_WORD'
   | 'UPDATE_WORD'

@@ -1,5 +1,8 @@
 import { Icon } from '../../Icon'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
+import { splitSummary } from '../../analysis'
+import { AnalysisPanel } from '../../AnalysisPanel'
+import { ReadingPreferences } from '../readingPreferences'
 import type { Word } from '../../types'
 import { appendReturnHighlightUrl } from '../../utils/appendReturnHighlightUrl'
 import { deleteWord, updateWord } from '../../utils/storage'
@@ -8,7 +11,7 @@ import { MasterySelect } from './Mastery'
 import { SpeakButton } from './SpeakButton'
 import { Phonetic } from './Phonetic'
 
-type Props = { word: Word }
+type Props = { word: Word; compact: boolean }
 
 function Sentence({ text, term }: { text: string; term: string }) {
   const index = text.toLowerCase().indexOf(term.toLowerCase())
@@ -23,10 +26,15 @@ function Sentence({ text, term }: { text: string; term: string }) {
   )
 }
 
-export function WordCard({ word }: Props) {
+export function WordCard({ word, compact }: Props) {
+  const { translationMode } = useContext(ReadingPreferences)
+  const [expanded, setExpanded] = useState(false)
+  const [showAll, setShowAll] = useState(false)
   const date = new Date(word.created_at)
   const sentence = word.sentence
   const meaning = wordMeaning(word)
+  const summary = splitSummary(meaning)
+  const long = summary.meaning.length > 85 || summary.meaning.split('\n').length > 3
   const [mode, setMode] = useState<'view' | 'edit' | 'delete'>('view')
   const [draft, setDraft] = useState(meaning)
   const [busy, setBusy] = useState(false)
@@ -59,11 +67,33 @@ export function WordCard({ word }: Props) {
     }
   }
 
+  if (compact && !expanded && mode === 'view') {
+    return (
+      <article className="flex items-center gap-2 px-3 hover:bg-otter-canvas">
+        <button type="button" onClick={() => setExpanded(true)} aria-expanded={false}
+          aria-label={`展开「${word.word}」`} className="min-w-0 flex-1 py-2.5 text-left">
+          <span lang="en" className="block truncate text-[15px]/5 font-semibold">{word.word}</span>
+          <span className="mt-0.5 block truncate text-xs/5 text-otter-muted">{summary.meaning || '暂无释义'}</span>
+        </button>
+        <SpeakButton text={word.word} />
+        <button type="button" aria-label="查看词卡" aria-expanded={false} onClick={() => setExpanded(true)}
+          className="grid size-7 place-items-center rounded-lg text-otter-subtle hover:bg-otter-tint">
+          <Icon name="chevron" size={16} />
+        </button>
+      </article>
+    )
+  }
+
   return (
-    <article className="panel [overflow-wrap:anywhere]">
+    <article className={`[overflow-wrap:anywhere] ${compact ? 'border-l-2 border-otter-accent p-3' : 'panel'}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <h3 lang="en" className="text-[19px]/7 font-bold tracking-tight">{word.word}</h3>
+          <h3 lang="en" className="text-[19px]/7 font-bold tracking-tight">
+            {compact && mode === 'view' ? (
+              <button type="button" aria-expanded="true" aria-label={`收起「${word.word}」`}
+                onClick={() => setExpanded(false)} className="text-left">{word.word}</button>
+            ) : word.word}
+          </h3>
           <SpeakButton text={word.word} />
         </div>
         {mode === 'view' && (
@@ -78,6 +108,12 @@ export function WordCard({ word }: Props) {
               className="flex size-7 items-center justify-center rounded-lg text-otter-subtle hover:bg-otter-danger/10 hover:text-otter-danger">
               <Icon name="trash" size={16} />
             </button>
+            {compact && (
+              <button type="button" aria-label="收起词卡" aria-expanded="true" onClick={() => setExpanded(false)}
+                className="grid size-7 rotate-180 place-items-center rounded-lg text-otter-subtle hover:bg-otter-tint">
+                <Icon name="chevron" size={16} />
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -127,7 +163,14 @@ export function WordCard({ word }: Props) {
           </div>
         </div>
       ) : meaning ? (
-        <p className="mt-1 whitespace-pre-line text-sm leading-relaxed">{meaning}</p>
+        <div className="mt-1 text-sm leading-relaxed">
+          <p className={`whitespace-pre-line ${long && !compact && !showAll ? 'line-clamp-3' : ''}`}>{summary.meaning}</p>
+          {long && !compact && <button type="button" className="text-xs font-medium text-otter-accent"
+            aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? '收起释义' : '展开完整释义'}</button>}
+          {summary.context && <p className="mt-1 text-otter-muted">
+            <strong className="mr-1 text-xs text-otter-accent">当前语境</strong>{summary.context}
+          </p>}
+        </div>
       ) : mode === 'view' && (
         <button type="button" className="mt-1 py-0.5 font-medium text-otter-accent hover:underline" onClick={openEdit}>
           ＋ 添加释义
@@ -136,8 +179,10 @@ export function WordCard({ word }: Props) {
       {sentence && sentence.trim() !== word.word.trim() && (
         <p className="mt-2.5 border-l-2 border-indigo-200 pl-2.5 leading-relaxed text-otter-muted">
           <Sentence text={sentence} term={word.word} />
+          <SpeakButton text={sentence} sentence />
         </p>
       )}
+      {mode === 'view' && translationMode === 'direct' && <AnalysisPanel text={word.word} sentence={sentence} />}
       <footer className="mt-3 flex items-center gap-3 text-xs text-otter-subtle">
         {word.source_url ? (
           <a

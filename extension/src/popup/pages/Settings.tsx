@@ -5,6 +5,7 @@ import type { TranslationMode } from '../../types'
 import { checkDeepSeekBalance } from '../deepseekBalance'
 import { defaultCache, maxCache } from '../../config/cache'
 import { EXPLANATION_CACHE } from '../../constants'
+import { speakText } from '../../utils/speakText'
 import { ModelSelect } from '../components/ModelSelect'
 
 const modes = [
@@ -83,7 +84,7 @@ export function Settings() {
   }, [])
 
   if (!config) return <p className="p-4">{error || '正在读取设置…'}</p>
-  const { translationMode: mode, direct, hoverTranslateEnabled, cache } = config
+  const { translationMode: mode, direct, hoverTranslateEnabled, cache, speech } = config
   const change = (patch: Partial<AppConfig>) => {
     // Reset account-specific options and abort stale requests without using the key as a React ID.
     const next = patch.direct
@@ -180,6 +181,34 @@ export function Settings() {
         </>}
 
       </div>
+      <section className="panel space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold">英文朗读</h3>
+          <button type="button" className="rounded-lg bg-otter-tint px-3 py-1 text-xs font-semibold text-otter-accent"
+            onClick={() => {
+              setError('')
+              speakText('Otters hold paws so they do not drift apart.', speech, setError)
+            }}>试听</button>
+        </div>
+        <div className="flex items-center gap-4">
+          <select aria-label="朗读口音" className="field w-auto shrink-0"
+            value={speech.lang} onChange={e => change({ speech: { ...speech, lang: e.target.value === 'en-GB' ? 'en-GB' : 'en-US' } })}>
+            <option value="en-US">美式英语</option>
+            <option value="en-GB">英式英语</option>
+          </select>
+          <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs">
+            <span className="flex justify-between">语速 <strong>{speech.rate.toFixed(1)}×</strong></span>
+            <input type="range" min="0.5" max="2" step="0.1" aria-label="朗读语速" className="w-full accent-otter-accent"
+              value={speech.rate} onChange={e => change({ speech: { ...speech, rate: e.target.valueAsNumber } })} />
+          </label>
+        </div>
+        <label className="flex cursor-pointer items-center gap-2">
+          <input type="checkbox" checked={speech.auto} className="accent-otter-accent"
+            onChange={e => change({ speech: { ...speech, auto: e.target.checked } })} />
+          划词后自动朗读
+        </label>
+        <p className="text-xs text-otter-muted">优先使用本机语音，实际口音取决于系统。部分语音可能联网。</p>
+      </section>
       <Toggle label="高亮已收藏词汇"
         description="橙色标出生词，蓝色标出学习中的词。已掌握的词不再高亮。"
         checked={config.highlightEnabled} onChange={highlightEnabled => change({ highlightEnabled })} />

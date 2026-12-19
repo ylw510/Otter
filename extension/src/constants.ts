@@ -2,6 +2,7 @@ import { APP_SLUG } from './brand'
 
 /** chrome.storage.local keys for AppConfig (avoid collisions). */
 export const STORAGE_KEYS = {
+  speech: `${APP_SLUG}_speech`,
   highlightEnabled: `${APP_SLUG}_highlightEnabled`,
   excludedHosts: `${APP_SLUG}_excludedHosts`,
   translationMode: `${APP_SLUG}_translationMode`,
@@ -13,3 +14,5 @@ export const STORAGE_KEYS = {
 } as const
 
 export const EXPLANATION_CACHE = `${APP_SLUG}_explanations`
+
+export const COMPACT_VIEW = `${APP_SLUG}_compactView`

@@ -4,7 +4,8 @@
 
 [directClient.ts](../extension/src/background/directClient.ts) defines the direct model system prompts. User content is sent as a separate JSON message.
 
-- Explanations use a word and sentence to produce a concise Chinese explanation and an English example.
+- Explanations use a selection and sentence to request a JSON object with `pos`, `meaning` and `context`. The extension combines these into searchable, editable text. It also accepts plain text.
+- In-depth analysis uses the same input for one selected topic at a time and returns plain text. Each topic and the summary have separate cache entries.
 - Rewriting supplies the input text and specifies the requested styles in the system prompt. The extension validates the returned JSON mapping of style names to strings.
 
 Browser translation does not use these prompts.

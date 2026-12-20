@@ -12,6 +12,8 @@ type Props = {
   day: string
   plan: ReturnType<typeof dailyReview>
   limit: number
+  coach: () => void
+  notebook: () => void
   review: () => void
   practice: () => void
   configure: () => void
@@ -19,7 +21,7 @@ type Props = {
   stats: () => void
 }
 
-export function StudyHub({ words, day, plan, limit, review, practice, configure, list, stats }: Props) {
+export function StudyHub({ words, day, plan, limit, coach, notebook, review, practice, configure, list, stats }: Props) {
   const [index, setIndex] = useState<Map<string, string[]>>()
   useEffect(() => {
     void inflectionIndex().then(setIndex).catch(() => setIndex(new Map()))
@@ -49,12 +51,12 @@ export function StudyHub({ words, day, plan, limit, review, practice, configure,
       <h2>今日练习</h2>
       <time dateTime={day} className="text-xs text-otter-muted">{Number(day.slice(5, 7))} 月 {Number(day.slice(8))} 日</time>
     </div>
-    <div className="flex flex-col items-center rounded-2xl bg-otter-tint px-2 py-4 text-center" role="status">
-      <img src={readingOtter} alt="" width="132" height="86" />
-      <h3 className="mt-2 text-lg font-bold text-indigo-950">{heading}</h3>
+    <div className="flex items-center gap-2 rounded-2xl bg-otter-tint p-3" role="status">
+      <img src={readingOtter} alt="" width="70" height="46" />
+      <div><h3 className="text-base font-bold text-indigo-950">{heading}</h3>
       <p className="mt-1 text-xs text-otter-muted">{!words.length ? '在网页上收藏单词和原句后再来练习。'
         : started ? `复习 ${plan.done} 张词卡 · 填空${today ? '答对 ' + today.correct : '完成 ' + (cloze?.done ?? 0)} 题`
-        : `每日计划 · 复习和填空各最多 ${limit} 张`}</p>
+        : `每日计划 · 复习和填空各最多 ${limit} 张`}</p></div>
     </div>
     <div className="flex h-12 items-center justify-between">
       <h3 className="text-sm font-bold">练习项目</h3>
@@ -63,7 +65,7 @@ export function StudyHub({ words, day, plan, limit, review, practice, configure,
       </button>
     </div>
     <div className="divide-y divide-otter-border overflow-hidden rounded-xl border border-otter-border">
-      {tasks.map(task => <button type="button" key={task.title} className="menu-row min-h-[62px]" onClick={task.open}>
+      {tasks.map(task => <button type="button" key={task.title} className="menu-row min-h-[56px]" onClick={task.open}>
         <span className="menu-icon"><Icon name={task.icon} /></span>
         <span className="flex-1"><strong className="block">{task.title}</strong>
           <span className="text-xs text-otter-muted">{task.description}</span>
@@ -71,6 +73,16 @@ export function StudyHub({ words, day, plan, limit, review, practice, configure,
         <strong className={task.complete ? 'text-teal-700' : 'text-otter-accent'}>{task.progress}</strong>
         <span className="-rotate-90 text-otter-subtle"><Icon name="chevron" size={14} /></span>
       </button>)}
+    </div>
+    <div className="mt-3 grid grid-cols-2 gap-2">
+      <button type="button" onClick={coach} className="panel p-2.5 text-left hover:border-otter-accent">
+        <strong className="flex items-center gap-1 text-otter-accent"><Icon name="sparkle" size={15} />AI 造句</strong>
+        <span className="text-[11px] text-otter-muted">写一句，获取批改</span>
+      </button>
+      <button type="button" onClick={notebook} className="panel p-2.5 text-left hover:border-otter-accent">
+        <strong className="flex items-center gap-1 text-otter-accent"><Icon name="book" size={15} />错题本</strong>
+        <span className="text-[11px] text-otter-muted">薄弱词专项练习</span>
+      </button>
     </div>
     {error && <p role="alert" className="text-xs text-otter-danger">{error}</p>}
     <div className="mt-3 grid grid-cols-2 gap-2">

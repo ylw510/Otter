@@ -1,10 +1,10 @@
 # <img src="extension/icons/icon48.png" width="36" alt=""> Otter · English reading and writing in Chrome
 
-[中文版](README.md) · [Install](#install) · [Reading and review](#from-reading-to-review) · [Reading analysis](#contexts-and-reading-analysis) · [Model access and rewriting](#model-access-and-rewriting) · [Backups](#backups-and-recovery) · [Build from source](#build-from-source)
+[中文版](README.md) · [Install](#install) · [Reading and review](#from-reading-to-review) · [Reading analysis](#contexts-and-reading-analysis) · [Bilingual reading](#bilingual-reading) · [Writing and mistakes](#sentence-practice-and-mistake-notebook) · [Model access and rewriting](#model-access-and-rewriting) · [Backups](#backups-and-recovery) · [Build from source](#build-from-source)
 
 Select an English phrase, check its meaning in Simplified Chinese and save it with the sentence you found it in. When you come across another form of the word, hover over its highlight to recall the original sentence and meaning.
 
-**Saving words and using Chrome’s built-in translator require no API key or separate server.** Add your own model key for contextual explanations and English rewrites. The extension interface is in Chinese.
+**Saving words and using Chrome’s built-in translator require no API key.** Add your own model key for contextual explanations, rewrites and sentence feedback. The extension interface is in Chinese.
 
 ![Selecting “drift apart” on a page about sea otters opens the Save and Translate controls and a Chinese translation](docs/screenshots/reading.png)
 
@@ -64,6 +64,16 @@ Try selecting only **took** in the sentence below.
 
 **Interpreting the estimate.** The A1–C2 estimate uses offline vocabulary bands, word frequency and sentence length. The distribution counts occurrences of recognized words. Estimates are withheld below 30 English words or 50% coverage. Long pages are sampled. Layout, names and specialized terms can affect results. [See the method and data sources](docs/architecture.en.md#reading-analysis).
 
+### Bilingual reading
+
+On a regular English web page, open 阅读 → 全文双语. As you scroll, Chinese translations appear below English paragraphs in view. You can still select text, inspect highlights and save words. Click 原文 to remove translations. **Alt+Shift+B** on the page starts full reading or closes any active translation mode.
+
+![English paragraphs with vocabulary highlights and Chinese translations underneath](docs/screenshots/bilingual.png)
+
+- For a quick look, choose 悬浮译段 and hover over a paragraph for about half a second. Move away to hide the translation. To keep translations visible, select text and click 译段. This translates each entire paragraph touched by the selection.
+- The default uses Chrome’s built-in translator. Select English text and click 翻译 first to prepare the language pack. Direct mode asks for confirmation before sending paragraphs to your provider and may incur charges. Avoid sensitive pages.
+- Each paragraph can contain up to 5,000 characters. A session allows 100,000 requested characters and reuses identical translations. Click 重试 to resume after a service error. Closing the mode or reloading clears translations.
+
 ### Meeting saved words again
 
 Save `drift apart` from the example above. On a page where the extension is active, hover over **drifted apart** in the next sentence.
@@ -100,6 +110,27 @@ Select 练习 (Practice) in the bottom bar or click the review progress at the t
 
 **Statistics.** Open 统计 to see today’s scores, the current streak and mastery distribution. Select dates on the weekly calendar. With at least two active days the week switches to a bar chart. Switch to 30 天 for a longer trend and click a bar for daily counts. Self-reported recall includes Hard, Good and Easy out of all ratings, including repeats. Cloze accuracy uses submitted answers only. Either activity counts toward the streak. The top five unmastered terms are ranked by lifetime encounters, taking the highest count across contexts. Click 查看全部 to see the rest.
 
+### Sentence practice and mistake notebook
+
+**Write with a saved term.** Configure 模型直连 under 设置 → 翻译方式 and save. In 练习 → AI 造句, choose a card, write a sentence and click AI 批改. For *We drift apart last summer.*, compare *We drifted apart last summer.* with the original. Check grammar, usage, the reason for the revision and a similar example with a Chinese translation. Listen, edit and resubmit, or click 下一词. Each submission sends just the target and your sentence and may incur charges. Leaving the exercise clears the draft and feedback.
+
+<p align="center">
+  <img src="docs/screenshots/feedback.png" width="31%" alt="Sentence feedback explaining why drift needs the past tense">
+  <img src="docs/screenshots/notebook.png" width="31%" alt="Mistake notebook with category filters and per-card counts">
+  <img src="docs/screenshots/drill.png" width="31%" alt="Recall drill with the meaning revealed and two rating buttons">
+</p>
+
+**Find weak words.** Open 练习 → 错题本 and expand a card for its sentence, meaning and daily history. Each context has its own counts. Mastered cards are hidden unless manually marked.
+
+| Filter | When a card appears |
+| --- | --- |
+| 全部 (All) | One forgotten review, incorrect cloze or missed drill, or any category below |
+| 反复遗忘 / 拼写困难 | At least two misses across reviews and drills / at least two incorrect cloze answers |
+| 高频生词 / 长期未掌握 | At least three encounters while unmastered / still New after 14 calendar days |
+| 易混淆 | Expand a vocabulary card and select 标记易混淆 to flag it manually |
+
+**Practice a group.** Select a category and click 开始专项练习. Recall the meaning, reveal it, then rate your answer. Repeat just the misses at the end. Removing a card from the notebook preserves the card and its history. Restore automatic inclusion under 已移出, or miss the card again to bring it back. Drills run locally. Neither drills nor sentence practice affect daily limits, streaks, mastery or FSRS scheduling.
+
 ## Model access and rewriting
 
 Use a model when you need an explanation tailored to a sentence or want to compare several ways to phrase an idea.
@@ -129,7 +160,7 @@ The screenshots use sample entries, translations and rewrites. For a custom endp
 
 **Explanation cache.** Otter shows 本地缓存 (Local cache) when it reuses an explanation for the same selection, sentence and model settings. Under 设置 → 收藏与缓存 → 解释缓存, set the lifetime (1–365 days, default 7) and capacity (1–2,000 entries, default 200). Click 保存设置 (Save settings) to apply changes, including 恢复默认 (Restore defaults). Age is measured from creation. Otter keeps the newest explanations when the limit drops. 清除缓存 (Clear cache) takes effect immediately and leaves saved vocabulary intact.
 
-**Privacy and costs.** The key is stored unencrypted in the extension’s local settings. Direct mode sends the selection and its sentence or the draft to the provider you choose. Switching to direct mode turns hover translation off. Enabling it can trigger billable requests as you move over unhighlighted words. [Read the privacy guide](docs/privacy.en.md).
+**Privacy and costs.** The key is stored unencrypted in the extension’s local settings. Depending on the feature, direct mode sends a selection with context, a rewrite draft, a paragraph or a target term with your sentence to the chosen provider. Switching to direct mode turns hover translation off. Enabling it can trigger billable requests as you move over unhighlighted words. [Read the privacy guide](docs/privacy.en.md).
 
 ## Backups and recovery
 
@@ -152,7 +183,7 @@ Otter stores vocabulary in SQLite WASM on the current browser profile’s privat
 - Otter checks for changes when you enable automatic backups, at browser startup and hourly while Chrome is running. Each profile rotates through `otter-1.db` to `otter-7.db` under its own `Otter/auto-xxxxxxxx/` folder. Manual exports are separate.
 - Confirm the download if prompted. The backup page shows the latest successful backup time and filename.
 - Files include words, meanings, sentences and source URLs. They are unencrypted and exclude your API key. Keep a copy on another trusted device. Restore only databases exported by Otter. Failed imports leave your current vocabulary intact.
-- **Export a backup before upgrading.** Otter upgrades v1–v3 SQLite databases to v4 and accepts earlier backups. Existing levels, last review dates and encounter counts carry over. FSRS scheduling and statistics start with new activity. A v4 backup includes study records and needs a compatible extension to restore. Deleting a card removes its study history.
+- **Export a backup before upgrading.** Otter upgrades v1–v4 SQLite databases and accepts those backups. Version 5 preserves cards and study records. The notebook reads v4 review and cloze errors without guessing missing history. New backups include manual flags, dismissals and drills. Restore them with an extension that supports v5. Deleting a card also removes its study history.
 
 </details>
 

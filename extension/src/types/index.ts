@@ -19,7 +19,13 @@ export type HighlightCard = Pick<Word, 'id' | 'word' | 'sentence' | 'source_site
 }
 export type HighlightAction = { id: string; action: 'remove' | Mastery }
 
+export type FocusAction = { id: string; action: 'mark' | 'dismiss' | 'reset' | 'miss' | 'pass' }
+export type MistakeDay = { id: string; day: string; forgot: number; spelling: number; missed: number; drills: number }
+export type SentenceTask = { text: string; sentence: string }
+export type Feedback = { grammar: string; usage: string; improved: string; reason: string; example: string; translation: string }
+
 export type Word = {
+  focus?: 'marked' | 'dismissed'
   schedule?: Schedule
   practiced_on?: string
   priority?: boolean
@@ -93,6 +99,10 @@ type MessageType =
   | 'RATE_REVIEW'
   | 'CHECK_PRACTICE'
   | 'GET_ACTIVITY'
+  | 'GET_MISTAKES'
+  | 'FOCUS_ACTION'
+  | 'COACH_SENTENCE'
+  | 'TRANSLATE_PARAGRAPH'
 
 export type Message<T = unknown> = {
   type: MessageType

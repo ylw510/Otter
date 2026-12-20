@@ -11,6 +11,14 @@
 - API keys are stored unencrypted in local extension settings. Access is restricted to trusted extension contexts. Switching modes retains the key. To remove it, clear the key field, choose browser mode and save.
 - Selecting a topic under AI 深度解析 sends the term and sentence to your configured provider on a cache miss. Topic responses share the explanation cache limits and stay separate from saved meanings.
 
+## Bilingual reading, writing and drills
+
+Bilingual reading starts off and runs only on regular HTTP(S) pages. Browser translation runs locally. Direct mode requests confirmation, then sends one paragraph at a time to your provider according to the active mode. This includes paragraphs that scroll into view, hovered paragraphs or entire paragraphs touched by a selection. The last option can include text outside the selection. Requests omit page URLs and saved vocabulary. Closing the mode stops further requests and clears temporary translations. It cannot recall text already sent.
+
+Clicking AI 批改 sends the target term and your own sentence to the provider. It omits the saved context and source. The extension retains drafts and feedback only for the current exercise. Both sentence feedback and paragraph translations may incur fees and stay out of the explanation cache and card database. Check the provider’s retention policy.
+
+The notebook and drills run locally. Backups include flags, dismissals, daily drill counts and misses. Dismissal preserves history. Deleting a card clears its local records.
+
 ## Speech and copying
 
 Otter uses browser speech synthesis and prefers local voices matching the selected accent. Some system voices may send spoken text to an online service. Automatic reading is off by default. Clicking 复制 writes the selection to the clipboard. Otter does not read clipboard contents. Speech and view preferences stay local.

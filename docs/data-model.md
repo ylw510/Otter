@@ -4,7 +4,7 @@
 
 扩展使用 SQLite WASM 和 OPFS。数据库逻辑路径为 `/otter.db`。请通过「数据与备份」获得标准的单文件 SQLite 快照。OPFS 内部的文件由 SQLite 管理，不能直接当作备份。
 
-表结构和校验逻辑见 [words.ts](../extension/src/db/words.ts)。文件的 `application_id` 为 `0x4f545452`（OTTR），`user_version` 为 4。第 1–3 版 SQLite 词库在事务中自动升级。导入时按对应版本校验旧表结构，原文件保持只读。
+表结构和校验逻辑见 [words.ts](../extension/src/db/words.ts)。文件的 `application_id` 为 `0x4f545452`（OTTR），`user_version` 为 5。第 1–4 版 SQLite 词库在事务中自动升级。导入时按对应版本校验旧表结构，原文件保持只读。
 
 - `words.mastery` 取值为 `new`（默认）、`learning`、`mastered`。`reviewed_on` 为最近一次自评的本地日历日期（YYYY-MM-DD），从未自评时为空。
 - `words.encounters` 是每张词卡的累计遇见次数，为非负整数。新卡片和从第 1、2 版升级或导入的词卡默认为 0。不同原句独立计数，删除词卡会同时删除其计数。合并导入时，相同 ID 保留本机次数，替换时使用备份的次数。
@@ -14,6 +14,11 @@
 - `words` 存储 UUID、词条、原句、释义、解释、来源 URL、站点、标题及毫秒时间戳。索引按 `created_at` 和 `id` 降序排列。
 - `meta` 记录当前词库版本标记。每次成功修改都会更新该标记。
 
-多语境视图和阅读分析沿用第 4 版结构。短语使用 `words.word` 保存标准写法（如 `take … for granted`），`words.sentence` 保留实际原句。分组不会合并 ID 或学习记录。文章报告不写入数据库。
+第 5 版新增两张表，均随词卡级联删除。合并导入时只添加新词卡的记录，替换时按备份整体恢复。第 4 版的复习和填空历史继续从 `study_days` 读取。
+
+- `focus_flags` 以 `word_id` 为主键。`state` 为 `marked`（易混淆）或 `dismissed`（已移出）。无记录时按学习数据自动收录。再次遗忘或填错会清除移出状态。
+- `drills` 以 `(word_id, day)` 为主键，存储本地日期的专项练习次数 `attempts` 和遗忘次数 `missed`。专项不写入 `study_days`，也不改排程。
+
+短语使用 `words.word` 保存标准写法（如 `take … for granted`），`words.sentence` 保留实际原句。分组不会合并 ID 或学习记录。文章报告不写入数据库。
 
 设置、模型密钥和自动备份进度保存在 `chrome.storage.local` 中，不进入数据库。

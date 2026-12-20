@@ -73,7 +73,7 @@ function Toggle({ label, description, checked, onChange }: {
 }
 
 type Props = {
-  initial: 'menu' | 'study'
+  initial: 'menu' | 'study' | 'translation'
   close: () => void
   saved: (config: AppConfig) => void
 }
@@ -188,7 +188,7 @@ export function Settings({ initial, close, saved }: Props) {
             <div className="space-y-1 text-xs leading-relaxed text-otter-muted">
               <p className="font-medium text-otter-ink">英文 → 简体中文 · 本机翻译</p>
               <p>在网页上选中英文，点击「翻译」。首次使用时，浏览器可能需要下载语言包。</p>
-              <p>无需密钥。上下文解释和英文改写需切换到模型直连。</p>
+              <p>无需密钥。上下文解释、英文改写和 AI 造句批改需切换到模型直连。</p>
             </div>
           )}
           {mode === 'direct' && <>
@@ -214,7 +214,7 @@ export function Settings({ initial, close, saved }: Props) {
                   onClick={() => setVisible(!visible)}><Icon name="eye" size={17} /></button>
               </div>
               <p className="mt-1 text-xs leading-relaxed text-otter-muted">
-                密钥在本机未加密保存。选词和原句或改写文本会发送给服务商，请仅使用可信服务。
+                密钥在本机未加密保存。查词、改写、双语阅读和造句批改会将相应文本发送给服务商，可能收费。请仅使用可信服务。
               </p>
             </div>
             <ModelSelect key={connectionVersion} config={direct} onChange={model => editDirect({ model })} />

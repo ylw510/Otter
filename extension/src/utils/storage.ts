@@ -1,7 +1,7 @@
-import type { Activity, ReviewRequest, PracticeRequest, SetMasteryRequest, SaveWordRequest, Word } from '../types'
+import type { FocusAction, MistakeDay, Activity, ReviewRequest, PracticeRequest, SetMasteryRequest, SaveWordRequest, Word } from '../types'
 import type { DbCommand } from '../db/protocol'
 
-type WordCommand = Extract<DbCommand, { type: 'GET_WORDS' | 'SAVE_WORD' | 'UPDATE_WORD' | 'DELETE_WORD' | 'SET_MASTERY' | 'GET_ACTIVITY' }>
+type WordCommand = Extract<DbCommand, { type: 'GET_WORDS' | 'SAVE_WORD' | 'UPDATE_WORD' | 'DELETE_WORD' | 'SET_MASTERY' | 'GET_ACTIVITY' | 'GET_MISTAKES' | 'FOCUS_ACTION' }>
   | { type: 'RATE_REVIEW'; payload: ReviewRequest }
   | { type: 'CHECK_PRACTICE'; payload: PracticeRequest }
 const RELOAD = '扩展已重新加载，请刷新本页面后再试（Extension context invalidated）。'
@@ -75,4 +75,14 @@ export async function getWords(): Promise<Word[]> {
   const words = await request({ type: 'GET_WORDS' })
   if (!Array.isArray(words)) throw new Error('读取词库失败')
   return words
+}
+
+export async function getMistakes(): Promise<MistakeDay[]> {
+  const data = await request({ type: 'GET_MISTAKES' })
+  if (!Array.isArray(data)) throw new Error('读取错题记录失败')
+  return data
+}
+
+export async function focusAction(id: string, action: FocusAction['action']) {
+  if (await request({ type: 'FOCUS_ACTION', payload: { id, action } }) !== true) throw new Error('保存专项记录失败')
 }

@@ -378,7 +378,7 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
         )
         if (existing) {
           const saved = asWord(existing)
-          if (!word.explanation || word.explanation === saved.explanation) return saved
+          if (!word.explanation || (input.preserveExisting && saved.explanation) || word.explanation === saved.explanation) return saved
           db.exec('UPDATE words SET explanation=? WHERE id=?', { bind: [word.explanation, saved.id] })
           db.exec(CHANGE)
           return { ...saved, explanation: word.explanation }
@@ -388,10 +388,12 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
         return word
       })
     },
-    update({ id, translation }: UpdateWordRequest) {
+    update(input: UpdateWordRequest) {
+      const field = 'translation' in input ? 'translation' : 'explanation'
+      const value = ('translation' in input ? input.translation : input.explanation).trim()
       return db.transaction(() => {
-        const row = db.selectObject(`UPDATE words SET translation=? WHERE id=? RETURNING ${COLUMNS}`,
-          [translation.trim() || null, id])
+        const row = db.selectObject(`UPDATE words SET ${field}=? WHERE id=? RETURNING ${COLUMNS}`,
+          [value || null, input.id])
         if (!row) throw new Error('词条不存在')
         db.exec(CHANGE)
         return asWord(row)

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Otter",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Browser-native English learning & writing assistant",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "offscreen", "alarms", "downloads", "unlimitedStorage", "sidePanel"],

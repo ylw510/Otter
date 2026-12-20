@@ -30,3 +30,7 @@ The [migration](../extension/src/db/library.ts) adds two strict tables. Older ca
 - `library` identifies articles by `id` and deduplicates by full `url`. It stores title, site, plain text (up to 100,000 characters), level, word and unfamiliar counts, truncation and save time in milliseconds. `position` tracks the last sentence index, `progress` the furthest percentage and `days` a JSON map of local dates to foreground seconds. Saving the same URL reuses its snapshot. Cards match by source URL and survive article removal.
 - `labels` is keyed by `word_id` and cascades on card deletion. Each card has one optional `book` and a JSON array of up to 12 unique `tags`. Each name is limited to 40 characters. Clearing both removes the row.
 - Merge adds only new articles and labels for newly inserted cards. Replace rebuilds both tables from the snapshot. Restoring an older version with Replace leaves both empty. Decrypted files follow the same SQLite validation and import path.
+
+## Contextual explanations (0.2.1)
+
+Schema v6 is unchanged. The structured response is serialized as searchable text in `words.explanation`. Confirming a retry updates that field. Manual edits in `words.translation` retain display priority. Context strength and acceptance live in extension preferences.

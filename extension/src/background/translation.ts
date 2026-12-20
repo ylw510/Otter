@@ -1,3 +1,4 @@
+import { strengthOf } from '../explainContext'
 import { topics } from '../analysis'
 import type { AppConfig } from '../config/appConfig'
 import type { ExplainRequest, Message, SentenceTask, RewriteRequest } from '../types'
@@ -23,19 +24,28 @@ export async function handleTranslation(cfg: AppConfig, message: Message, incogn
       return await client.paragraph(message.payload as string)
     }
     if (message.type === 'EXPLAIN_TEXT') {
-      const input = message.payload as ExplainRequest
+      const input = { ...message.payload as ExplainRequest }
+      if (input.context && input.context.mode !== 'lean') {
+        const expanded = input.more && (input.refresh || input.topic) && !message.hover && input.context.mode === 'deep'
+        if (incognito || (message.hover && !cfg.contextAccepted) ||
+            (!expanded && input.context.mode !== strengthOf(cfg.contextMode))) {
+          input.context = { mode: 'lean' }
+        }
+      }
       if (input.topic !== undefined && (message.hover || typeof input.topic !== 'string' || !Object.hasOwn(topics, input.topic))) {
         throw new Error('无效的深度解析请求')
       }
       if (incognito) return await client.explain(input)
       const result = await explainOnce(cfg.direct, input, () => client.explain(input))
       // A hover and a click may share a request. Only the click carries the page source.
-      if (input.topic || !cfg.autoSaveOnExplain || message.hover || !message.source || !result.explanation.trim()) return result
+      if (input.topic || input.refresh || !cfg.autoSaveOnExplain || message.hover || !message.source || !result.explanation.trim()) return result
       try {
-        await saveVocabulary({
+        const saved = await saveVocabulary({
+          preserveExisting: true,
           ...message.source, word: input.text, sentence: input.sentence, explanation: result.explanation,
         })
-        return { ...result, saved: true }
+        const changed = saved.explanation && saved.explanation !== result.explanation
+        return { ...result, saved: true, ...(changed ? { needsUpdate: true } : {}) }
       } catch {
         // Keep the explanation visible and allow a manual retry without another API request.
         return { ...result, saved: false }

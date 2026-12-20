@@ -432,3 +432,18 @@ it('migrates v5 and round-trips books, articles and daily progress without losin
   expect(copy.library({ action: 'list' }).list).toEqual([])
   expect(copy.list()[0].book).toBeUndefined()
 })
+
+it('keeps the original on automatic lookup and updates only the model field after confirmation', () => {
+  const { words } = setup()
+  const { id } = words.create({ ...input, explanation: '旧解释' })
+  words.update({ id, translation: '我的笔记' })
+  const rev = words.info().revision
+  words.create({ ...input, explanation: '新解释', preserveExisting: true })
+  expect(words.info().revision).toBe(rev)
+  expect(words.list()[0].explanation).toBe('旧解释')
+  words.update({ id, explanation: '新解释' })
+  expect(words.list()).toHaveLength(1)
+  expect(words.list()[0]).toMatchObject({ id, translation: '我的笔记', explanation: '新解释' })
+  expect(words.info().revision).not.toBe(rev)
+  expect(() => words.update({ id: 'no-such-card', explanation: 'X' })).toThrow('不存在')
+})

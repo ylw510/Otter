@@ -32,3 +32,31 @@
 .otter-topic p { margin: 0; padding: 4px 9px 10px; white-space: pre-line; }
 .otter-topic p[role="alert"] { color: #b42343; }
 .otter-topic p button { padding: 0 4px; color: #5045c8; text-decoration: underline; }
+
+.otter-definition { font-size: 14px; line-height: 1.6; }
+.otter-details, .otter-refine, .otter-definition small {
+  --detail-accent: var(--accent, var(--color-otter-accent, #5045c8));
+  --detail-muted: var(--muted, var(--color-otter-muted, #535d77));
+  color: var(--detail-muted);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: normal;
+}
+.otter-context { margin: 7px 0; }
+.otter-context strong { color: var(--detail-accent); font-size: 12px; margin-right: 7px; }
+.otter-details details { padding: 3px 0; }
+.otter-details summary { cursor: pointer; font-weight: 500; font-size: 12px; }
+.otter-refine { border-top: 1px solid var(--line, #8793b740); margin-top: 10px; padding-top: 8px; }
+.otter-refine-row { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.otter-refine select, .otter-refine button {
+  font: 500 12px/18px system-ui,sans-serif; cursor: pointer; border-radius: 7px;
+  background: transparent; color: var(--detail-accent); padding: 4px 6px;
+}
+.otter-refine select { border: 1px solid #8d96bc66; color: inherit; max-width: 100%; }
+.otter-refine button:hover { background: #9285ed22; }
+.otter-refine .otter-apply { display: block; margin-top: 5px; background: #5145ce; color: #fff; padding-inline: 12px; }
+.otter-refine small { display: block; font-size: 11px; margin-top: 4px; }
+.otter-refine [role=alert] { color: #db4860; }
+:host([data-otter-dark]) .otter-analysis, html[data-theme=dark] .otter-analysis,
+.reader[data-paper=深色] .otter-analysis { color: inherit; }
+.otter-analysis small, .otter-topic > button { color: var(--muted, var(--color-otter-muted, #535d77)); }

@@ -1,6 +1,6 @@
 # <img src="extension/icons/icon48.png" width="36" alt=""> Otter · English reading and writing in Chrome
 
-[中文版](README.md) · [Install](#install) · [Reading and review](#from-reading-to-review) · [Reading center](#reading-center-and-immersive-reader) · [Personalized study](#personalized-study-and-weekly-report) · [Reading analysis](#contexts-and-reading-analysis) · [Bilingual reading](#bilingual-reading) · [Writing and mistakes](#sentence-practice-and-mistake-notebook) · [Model access and rewriting](#model-access-and-rewriting) · [Backups](#backups-and-recovery) · [Build from source](#build-from-source)
+[中文版](README.md) · [Install](#install) · [Reading and review](#from-reading-to-review) · [Reading center](#reading-center-and-immersive-reader) · [Personalized study](#personalized-study-and-weekly-report) · [Reading analysis](#contexts-and-reading-analysis) · [Bilingual reading](#bilingual-reading) · [Writing and mistakes](#sentence-practice-and-mistake-notebook) · [Context strength](#context-strength-and-retries) · [Model access and rewriting](#model-access-and-rewriting) · [Backups](#backups-and-recovery) · [Build from source](#build-from-source)
 
 Select an English phrase, check its meaning in Simplified Chinese and save it with the sentence you found it in. When you come across another form of the word, hover over its highlight to recall the original sentence and meaning.
 
@@ -191,9 +191,32 @@ OpenAI and DeepSeek include preset choices. After entering your key, click 刷�
 
 The screenshots use sample entries, translations and rewrites. For a custom endpoint, enter a base URL such as `https://example.com/v1` or the full `/chat/completions` URL. HTTPS is required outside loopback addresses.
 
+### Context strength and retries
+
+In *The library feels bloated*, a preceding paragraph about the AWS SDK helps identify a software library and a criticism of its complexity. Read the primary meaning and domain first. Expand 原句翻译 (sentence translation), 其他常见含义 (other senses) or AI 深度解析 (in-depth analysis) as needed. The screenshots use a sample model response.
+
+<p align="center">
+  <img src="docs/screenshots/contextual.png" width="68%" alt="Software development sense of bloated with translation and retry controls">
+  <img src="docs/screenshots/context-strength.png" width="27%" alt="Smart is the default context strength">
+</p>
+
+Choose **设置 → 翻译方式 → 模型直连 → 上下文强度** and save the scope for direct model lookups. Browser translation stays on device.
+
+| Mode | Additional input beyond the selection and its sentence |
+| --- | --- |
+| 精简 (Lean) | No page metadata or neighboring text. |
+| **智能 (Smart, default)** | Page title, site name and one sentence on either side, up to 360 characters each, including across adjacent paragraphs. |
+| 深度 (Deep) | Title, site, up to 800 characters on each side within the current paragraph and excerpts up to 480 characters each from adjacent paragraphs. |
+
+After an upgrade, until you save the scope, manual lookups ask for permission to expand that request. Cancel to use Lean. Hover stays in Lean until you save settings. Some page layouts offer limited context.
+
+- **Retry a sense.** Click 重新解释 to bypass the cache. Optionally change 自动识别领域 to software development, finance, medicine, law, academia, business or everyday life before retrying.
+- **Include more context.** On a page or in the reader, 更多上下文 asks to use Deep for this request. It leaves your preference unchanged and is hidden when already using Deep. Card retries use saved information without reopening the source.
+- **Keep a correction.** Preview the result, then confirm 更新已收藏释义 or 保存新释义 to store it. Manual edits retain display priority. Cancelling or a failed request leaves the card intact. Retries and larger inputs may incur charges.
+
 **Automatic saves.** Repeating the same selection in the same sentence on the same page reuses one card. Your edits take precedence. Hover previews, private windows and failed requests skip automatic saving. To opt out, turn off 解释后自动收藏 under 设置 → 收藏与缓存 and click 保存设置.
 
-**Explanation cache.** Otter shows 本地缓存 (Local cache) when it reuses an explanation for the same selection, sentence and model settings. Under 设置 → 收藏与缓存 → 解释缓存, set the lifetime (1–365 days, default 7) and capacity (1–2,000 entries, default 200). Click 保存设置 (Save settings) to apply changes, including 恢复默认 (Restore defaults). Age is measured from creation. Otter keeps the newest explanations when the limit drops. 清除缓存 (Clear cache) takes effect immediately and leaves saved vocabulary intact.
+**Explanation cache.** Otter shows 本地缓存 (Local cache) when it reuses an explanation for the same selection, sentence, context scope and content, domain, prompt version and model settings. Under 设置 → 收藏与缓存 → 解释缓存, set the lifetime (1–365 days, default 7) and capacity (1–2,000 entries, default 200). Click 保存设置 (Save settings) to apply changes, including 恢复默认 (Restore defaults). Age is measured from creation. Otter keeps the newest explanations when the limit drops. 清除缓存 (Clear cache) takes effect immediately and leaves saved vocabulary intact.
 
 **Privacy and costs.** The key is stored unencrypted in the extension’s local settings. Depending on the feature, direct mode sends a selection with context, a rewrite draft, a paragraph, a target term with your sentence, a quiz excerpt or story terms with a difficulty level to the chosen provider. Switching to direct mode turns hover translation off. Enabling it can trigger billable requests as you move over unhighlighted words. [Read the privacy guide](docs/privacy.en.md).
 

@@ -17,7 +17,7 @@ afterEach(() => vi.unstubAllGlobals())
 it('defaults to on-device translation with hover enabled', async () => {
   storage()
   expect(contentPreferences(await loadAppConfig())).toEqual({
-    translationMode: 'browser', hoverTranslateEnabled: true, speech: { lang: 'en-US', rate: 1, auto: false },
+    contextMode: 'smart', contextAccepted: false, translationMode: 'browser', hoverTranslateEnabled: true, speech: { lang: 'en-US', rate: 1, auto: false },
   })
 })
 
@@ -32,7 +32,7 @@ it('restricts local storage before saving keys and exposes only reading preferen
   expect(local.setAccessLevel).toHaveBeenCalledWith({ accessLevel: 'TRUSTED_CONTEXTS' })
   expect(local.setAccessLevel).toHaveBeenCalledBefore(local.set)
   expect(await loadAppConfig()).toEqual(cfg)
-  expect(contentPreferences(cfg)).toEqual({ speech: cfg.speech, translationMode: 'direct', hoverTranslateEnabled: false })
+  expect(contentPreferences(cfg)).toEqual({ contextMode: 'smart', contextAccepted: false, speech: cfg.speech, translationMode: 'direct', hoverTranslateEnabled: false })
 })
 
 it('persists cache settings locally without exposing them to tabs', async () => {
@@ -101,4 +101,14 @@ it('lets the user remap or disable the bilingual shortcut', async()=>{
   cfg.bilingualKey='off'
   await saveAppConfig(cfg)
   expect(contentPreferences(await loadAppConfig()).bilingualKey).toBe('off')
+})
+
+it('migrates existing model settings to smart, with no implicit permission for expanded hover', async () => {
+  storage({ [STORAGE_KEYS.translationMode]: 'direct' })
+  const cfg = await loadAppConfig()
+  expect(cfg).toMatchObject({ contextMode: 'smart', contextAccepted: false })
+  for (const contextMode of ['lean', 'smart', 'deep'] as const) {
+    await saveAppConfig({ ...cfg, contextMode, contextAccepted: true })
+    expect(contentPreferences(await loadAppConfig())).toMatchObject({ contextMode, contextAccepted: true })
+  }
 })

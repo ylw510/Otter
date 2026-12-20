@@ -3,9 +3,9 @@ import { topics, type Topic } from './analysis'
 import { Icon } from './Icon'
 import type { ExplainRequest, ExplainResponse } from './types'
 
-type Props = Pick<ExplainRequest, 'text' | 'sentence'>
+type Props = Pick<ExplainRequest, 'text' | 'sentence' | 'context' | 'domain' | 'more'>
 
-function Section({ text, sentence, topic }: Props & { topic: Topic }) {
+function Section({ topic, ...input }: Props & { topic: Topic }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -17,7 +17,7 @@ function Section({ text, sentence, topic }: Props & { topic: Topic }) {
     setError('')
     try {
       const result: ExplainResponse & { error?: string } = await chrome.runtime.sendMessage({
-        type: 'EXPLAIN_TEXT', payload: { text, sentence, topic },
+        type: 'EXPLAIN_TEXT', payload: { ...input, topic },
       })
       if (!result?.explanation) throw new Error(result?.error || '未能获取解析，请重试')
       setAnswer(result.explanation)
@@ -45,7 +45,7 @@ function Section({ text, sentence, topic }: Props & { topic: Topic }) {
   )
 }
 
-export function AnalysisPanel({ text, sentence }: Props) {
+export function AnalysisPanel(input: Props) {
   // Only mount the nine sections for cards that have been opened.
   const [visited, setVisited] = useState(false)
   return (
@@ -53,7 +53,7 @@ export function AnalysisPanel({ text, sentence }: Props) {
       <summary><Icon name="sparkle" size={15} />AI 深度解析<Icon name="chevron" size={14} /></summary>
       <small>点击下方单项生成，可能产生模型费用。</small>
       {visited && (Object.keys(topics) as Topic[]).map(topic =>
-        <Section key={topic} topic={topic} text={text} sentence={sentence} />)}
+        <Section key={topic} topic={topic} {...input} />)}
     </details>
   )
 }

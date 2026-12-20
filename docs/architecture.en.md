@@ -65,3 +65,9 @@ The [reader](../extension/src/reader/Reader.tsx) uses Intl.Segmenter within para
 The [Web Crypto module](../extension/src/db/encrypted.ts) derives an AES-256-GCM key with PBKDF2-SHA256 at 600,000 iterations. The file holds `OTTER01` (also authenticated as additional data), a random 16-byte salt, random 12-byte IV, ciphertext and authentication tag, up to 128 MiB total. SQLite validation follows decryption. Extension pages release temporary Blob URLs after use.
 
 Push reads and decrypts an existing file first. A 404 permits creation with `If-None-Match: *`. Overwriting requires confirmation and a strong ETag for `If-Match`. On conflict, pull again before choosing how to proceed. Preconditions cover the interval between that read and write. There is no automatic reconciliation or deletion propagation.
+
+## Contextual explanations
+
+[Page extraction](../extension/src/content/passage.ts) anchors visible text to the selection Range and uses Intl.Segmenter. Only nearby sibling blocks are considered across paragraphs. Forms, code blocks and hidden elements are skipped. Reader selections use sentence indices. Saved cards use existing metadata. The [input builder](../extension/src/explainContext.ts) limits fields and sizes. The worker narrows private, unapproved hover and stale requests.
+
+The [cache](../extension/src/background/explanationCache.ts) hashes `explain-v3`, strength, topic, model settings and effective model input. Ordinary concurrent calls share work. Refresh bypasses hits and in-flight calls. Older replies cannot overwrite newer results. Failures leave a good cached answer intact. Bump the version when changing prompt semantics.

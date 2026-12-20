@@ -280,6 +280,12 @@ export function Settings({ initial, close, saved }: Props) {
           <p className="text-xs text-otter-muted">至少间隔 30 天，按最近复习或收藏时间计算。</p>
         </section>}
         {page === 'web' && <>
+          <label className="panel flex items-center justify-between">双语阅读快捷键
+            <select aria-label="双语阅读快捷键" className="rounded-lg bg-otter-canvas p-2" value={config.bilingualKey || 'B'} onChange={e=>change({bilingualKey:e.target.value})}>
+              <option value="off">关闭</option>
+              {[...'ABCDEFGHIJKMNPQRTUVWXYZ'].map(k=><option key={k} value={k}>Alt + Shift + {k}</option>)}
+            </select>
+          </label>
           <Toggle label="高亮已收藏词汇"
             description="橙色为生词，蓝色为学习中。自动匹配常见词形，悬浮查看本地词卡。进入视野时每页计一次，已掌握后停止高亮和计数。"
             checked={config.highlightEnabled} onChange={highlightEnabled => change({ highlightEnabled })} />

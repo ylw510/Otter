@@ -1,3 +1,4 @@
+import { isDark } from './surfaceTheme'
 import { articleRoot, exclude } from './articleDom'
 import { translateInBrowser } from './browserTranslator'
 import { ParagraphTranslator } from './paragraphTranslator'
@@ -40,6 +41,7 @@ function createOutput(el: HTMLElement, text: string): Output {
   host.style.cssText = 'display:block!important;clear:both;margin:6px 0 14px;text-align:left;'
   const line = document.createElement('span')
   line.style.cssText = 'display:block;border-left:3px solid #8b83ed;padding:7px 12px;background:#f4f3ff;color:#353458;font:normal 15px/1.75 system-ui,sans-serif;overflow-wrap:anywhere;border-radius:0 8px 8px 0'
+  if (isDark()) { line.style.background='#2c2a46'; line.style.color='#e2e1ff' }
   line.textContent = '正在翻译…'
   host.attachShadow({ mode: 'closed' }).append(line)
   if (el.matches('li,td,dd')) el.append(host)
@@ -279,7 +281,7 @@ export function initBilingual() {
   chrome.runtime.onMessage.addListener(msg => { if (msg?.type === 'PREFERENCES_CHANGED') stop() })
   document.addEventListener('keydown', e => {
     if (!e.isTrusted || e.repeat || e.isComposing || e.defaultPrevented || !e.altKey || !e.shiftKey ||
-        e.ctrlKey || e.metaKey || e.code !== 'KeyB' ||
+        e.ctrlKey || e.metaKey || e.code !== 'Key' + (preferences.bilingualKey || 'B') ||
         (e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable],[role="textbox"]'))) return
     e.preventDefault()
     if (readingMode() !== 'off') stop()

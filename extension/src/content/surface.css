@@ -140,3 +140,14 @@ dialog .heading {
 .phrase .phrase-explain + .close { margin-left: 0; }
 .phrase-actions { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
 .phrase-actions button { font-size: 12px; padding: 5px 9px; }
+
+:host([data-otter-dark]) {
+  color-scheme: dark;
+  color: #ebedf8;
+  --accent: #b6acff;
+  --muted: #c2c9df;
+  --line: #40465d;
+}
+:host([data-otter-dark]) :is(.surface, .variant, dialog.surface, .explanation, .tip) { background: #222636; color: #ebedf8; }
+:host([data-otter-dark]) :is(button:hover,.tools button.read,.original,.variant button,.saved-title .listen,.saved-actions .secondary) { background:#353456; color:#ded9ff; }
+:host([data-otter-dark]) button.primary { background:#6454da; color:white; }

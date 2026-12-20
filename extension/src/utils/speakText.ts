@@ -15,7 +15,7 @@ export function readSpeech(value: unknown): SpeechSettings {
   }
 }
 
-export function speakText(text: string, settings: SpeechSettings, onError: (message: string) => void) {
+export function speakText(text: string, settings: SpeechSettings, onError: (message: string) => void, onEnd?: () => void) {
   const trimmed = text.trim()
   if (!trimmed) return
   const engine = window.speechSynthesis
@@ -33,6 +33,7 @@ export function speakText(text: string, settings: SpeechSettings, onError: (mess
     utterance.onerror = ({ error }) => {
       if (error !== 'interrupted' && error !== 'canceled') onError('朗读失败，请检查系统英文语音或更换口音')
     }
+    if (onEnd) utterance.onend = onEnd
     engine.cancel()
     engine.speak(utterance)
   } catch {

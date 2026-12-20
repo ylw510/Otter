@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Exercises } from './pages/Exercises'
+import { Reader } from '../reader/Reader'
 import { Icon } from '../Icon'
 import mascot from '../../icons/icon48.png'
 import { contentPreferences } from '../config/appConfig'
@@ -22,14 +24,20 @@ const tabs = [
   ['statistics', 'stats', '统计'],
 ] as const
 
-type Page = (typeof tabs)[number][0] | 'review' | 'practice' | 'coach' | 'notebook'
+type Page = (typeof tabs)[number][0] | 'review' | 'practice' | 'coach' | 'notebook' | 'extra'
 
 export function App() {
+  if (location.hash.startsWith('#reader=')) return <Reader id={location.hash.slice(8)} />
   return location.hash === '#backup' ? <Backup /> : <Popup />
 }
 
 function Popup() {
-  const [page, setPage] = useState<Page>('list')
+  const [page, setPage] = useState<Page>(location.hash === '#library' ? 'reading' : 'list')
+  const [windowId, setWindowId] = useState<number>()
+  useEffect(() => {
+    void chrome.windows?.getCurrent().then(win => setWindowId(win.id)).catch(() => {})
+  }, [])
+  const [exercise,pick]=useState('')
   const [settingsPage, setSettingsPage] = useState<'menu' | 'study' | 'translation'>()
   const [filters, setFilters] = useState<ListFilters>({ query: '', filter: 'all', oldestFirst: false })
   const study = useStudy()
@@ -47,7 +55,7 @@ function Popup() {
   )
 
   function content() {
-    if (page === 'reading') return <Reading />
+    if (page === 'reading') return <Reading words={words} />
     if (loading) return <p role="status" className="py-16 text-center text-otter-muted">正在读取词汇…</p>
     if (error) return (
       <section className="space-y-3 p-4 text-center">
@@ -60,10 +68,11 @@ function Popup() {
       case 'statistics': return <Statistics words={words} day={day} />
       case 'review': return <DailyReview key={day} day={day} now={now} plan={plan} onBack={hub} practice={practice} />
       case 'practice': return <Practice key={day} words={words} day={day} limit={settings.limit} back={hub} review={review} />
+      case 'extra': return <Exercises mode={exercise} words={words} day={day} back={hub}/>
       case 'coach': return <SentenceCoach words={words} back={hub} configure={() => setSettingsPage('translation')} />
       case 'notebook': return <Notebook words={words} day={day} back={hub} />
       case 'study': return <StudyHub words={words} day={day} plan={plan} limit={settings.limit}
-        coach={() => setPage('coach')} notebook={() => setPage('notebook')}
+        extra={mode=>{pick(mode);setPage('extra')}} coach={() => setPage('coach')} notebook={() => setPage('notebook')}
         review={review} practice={practice} configure={() => setSettingsPage('study')}
         stats={() => setPage('statistics')} list={() => setPage('list')} />
     }
@@ -81,6 +90,14 @@ function Popup() {
             <Icon name={!plan.next && plan.done ? 'check' : 'review'} size={14} />
             复习 {plan.next && plan.done === plan.total ? '重练' : `${plan.done}/${plan.total}`}
           </button>}
+          {!location.pathname.endsWith('panel.html') && <button type="button" aria-label="打开侧边栏" title="打开侧边栏"
+            className="text-otter-muted" onClick={async()=>{
+              try {
+                if (windowId == null) throw new Error()
+                await chrome.sidePanel.open({ windowId })
+                if (!location.hash) window.close()
+              }catch{alert('请在 Chrome 的侧边栏菜单中选择 Otter。')}
+            }}><Icon name="cards" size={17}/></button>}
           <button type="button" aria-label="设置" title="设置" onClick={() => setSettingsPage('menu')}
             className="grid size-8 place-items-center rounded-lg text-otter-muted hover:bg-otter-tint">
             <Icon name="gear" size={19} />

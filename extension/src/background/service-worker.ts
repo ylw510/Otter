@@ -28,18 +28,32 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
 })
 
 async function handleMessage(message: Message | BackupCommand, sender: chrome.runtime.MessageSender) {
-  const extensionPage = sender.url?.split('#')[0] === chrome.runtime.getURL('src/popup/index.html')
+  const extensionPage = ['index', 'panel'].some(name => sender.url?.split('#')[0] === chrome.runtime.getURL('src/popup/' + name + '.html'))
   switch (message.type) {
+    case 'LIBRARY': {
+      if (!extensionPage) throw new Error('仅允许在扩展内管理阅读库')
+      const payload = message.payload as import('../reader/library').LibraryRequest
+      const result = await database({ type: 'LIBRARY', payload })
+      if (payload.action === 'labels' || payload.action === 'remove' || payload.action === 'save') notifyWordsChanged(false)
+      return result
+    }
+    case 'SNAPSHOT':
+      if (!extensionPage) throw new Error('请在备份页操作')
+      return database({ type: 'EXPORT' })
+    case 'RELEASE_SNAPSHOT':
+      if (!extensionPage || typeof message.payload !== 'string') throw new Error('请在备份页操作')
+      return database({ type: 'RELEASE', url: message.payload })
     case 'PRONUNCIATION':
       return typeof message.payload === 'string' ? pronunciation(message.payload) : ''
     case 'GET_PREFERENCES':
       return contentPreferences(await loadAppConfig())
+    case 'LESSON':
     case 'COACH_SENTENCE':
-      if (!extensionPage) throw new Error('仅允许在扩展内提交造句')
-      return handleTranslation(await loadAppConfig(), message)
+      if (!extensionPage) throw new Error('仅允许在扩展内提交练习')
+      return handleTranslation(await loadAppConfig(), message, sender.tab?.incognito)
     case 'TRANSLATE_PARAGRAPH':
-      if (!sender.tab || sender.tab.incognito || !/^https?:/.test(sender.url ?? '')) throw new Error('请在普通网页中打开双语阅读')
-      return handleTranslation(await loadAppConfig(), message)
+      if (sender.tab?.incognito || (!extensionPage && (!sender.tab || !/^https?:/.test(sender.url ?? '')))) throw new Error('请在普通网页中打开双语阅读')
+      return handleTranslation(await loadAppConfig(), message, sender.tab?.incognito)
     case 'REWRITE_TEXT':
     case 'EXPLAIN_TEXT':
       return handleTranslation(await loadAppConfig(), message, sender.tab?.incognito)
@@ -119,4 +133,13 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     .then(result => respond(result ?? null))
     .catch(error => respond({ error: error instanceof Error ? error.message : '操作失败' }))
   return true
+})
+
+chrome.commands?.onCommand.addListener(async (command, tab) => {
+  if (command === 'open-panel' && tab?.windowId != null) {
+    await chrome.sidePanel.open({ windowId: tab.windowId })
+  }
+  if (command === 'open-library') {
+    await chrome.tabs.create({ url: chrome.runtime.getURL('src/popup/index.html#library') })
+  }
 })

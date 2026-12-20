@@ -1,6 +1,6 @@
 # <img src="extension/icons/icon48.png" width="36" alt=""> Otter · English reading and writing in Chrome
 
-[中文版](README.md) · [Install](#install) · [Reading and review](#from-reading-to-review) · [Reading analysis](#contexts-and-reading-analysis) · [Bilingual reading](#bilingual-reading) · [Writing and mistakes](#sentence-practice-and-mistake-notebook) · [Model access and rewriting](#model-access-and-rewriting) · [Backups](#backups-and-recovery) · [Build from source](#build-from-source)
+[中文版](README.md) · [Install](#install) · [Reading and review](#from-reading-to-review) · [Reading center](#reading-center-and-immersive-reader) · [Personalized study](#personalized-study-and-weekly-report) · [Reading analysis](#contexts-and-reading-analysis) · [Bilingual reading](#bilingual-reading) · [Writing and mistakes](#sentence-practice-and-mistake-notebook) · [Model access and rewriting](#model-access-and-rewriting) · [Backups](#backups-and-recovery) · [Build from source](#build-from-source)
 
 Select an English phrase, check its meaning in Simplified Chinese and save it with the sentence you found it in. When you come across another form of the word, hover over its highlight to recall the original sentence and meaning.
 
@@ -51,6 +51,19 @@ Try selecting only **took** in the sentence below.
 - With highlights enabled, *take our friendship for granted* will match the saved expression as a whole. During cloze practice enter the entire missing text, including the object.
 - The offline phrase list covers common phrasal verbs, idioms and collocations. It can miss unfamiliar patterns and suggest unintended meanings. In direct mode, click 解释短语 for an explanation in context. This follows your cache and automatic saving preferences and may incur provider charges.
 
+### Reading center and immersive reader
+
+On a regular English page open 阅读 → 当前网页. Choose 沉浸阅读 to open a separate reader tab or 稍后阅读 to save it for later. **Both actions store extracted plain text and source information locally.** The same URL reopens the saved snapshot. To replace it, remove the old article first. Removal clears its progress and reading history and keeps vocabulary cards.
+
+![The reader tab with bilingual paragraphs, highlighted vocabulary and sentence playback controls](docs/screenshots/reader.png)
+
+- Switch between 英文 (English), 双语 (bilingual) and 点译 (reveal a paragraph on demand). Use Aa 排版 for font size, spacing, width and paper color. Hover over a highlight for the saved meaning or select text to translate, listen or save with context.
+- Select a sentence and press 朗读 to start continuous speech with highlighting and scrolling. Jump, change speed, repeat one sentence, or select 逐句跟读 to stop after each sentence. Press play to start the next sentence. 隐藏原文 hides the text. Resuming a manual pause restarts the current sentence.
+- In 阅读库, search titles or filter by source, difficulty and progress. The progress bar shows the furthest point. Reopening returns to the last recorded sentence. You can mark short pieces finished. The vocabulary estimate combines unmastered matches and preview candidates at save time. Expand 本文收藏词汇 for cards sharing the URL or choose 本文专项 to drill them.
+- AI 阅读理解 generates three multiple-choice questions for the article or a selected excerpt of up to 5,000 characters. Answers are graded locally with explanations. Check model output against the passage.
+
+The reader uses the article analysis extraction limits. Complex layouts and pages that load in stages may yield incomplete text. Only save material you are entitled to keep.
+
 ### Contexts and reading analysis
 
 <p align="center">
@@ -60,7 +73,7 @@ Try selecting only **took** in the sentence below.
 
 **Compare uses of a word.** Choose 语境分组 from the vocabulary view menu. Expand a group to compare sentences and sources, edit meanings, change levels or delete individual cards. Search and filters apply before grouping. Each group shows the highest encounter count among matching cards. Every card retains its own review schedule. Choose 紧凑列表 or 完整卡片 to return to individual cards.
 
-**Preview an article.** Open 阅读 (Reading) on an English web page in a regular window. The panel shows the English word count, estimated time at 180 words per minute, distinct saved terms matched and how many of those are still active. Expand 词汇分布 for the CEFR breakdown or 建议预习 for suggested terms. Expand a term to see it in context or save a suggested word with its sentence. 开始阅读 takes you to the start of the article. Use 重新分析 after a dynamic page finishes loading.
+**Preview an article.** Open 阅读 (Reading) on an English web page in a regular window. The panel shows the English word count, estimated time at 180 words per minute, distinct saved terms matched and how many of those are still active. Expand 词汇分布 for the CEFR breakdown or 建议预习 for suggested terms. Expand a term to see it in context or save a suggested word with its sentence. 定位网页原文 takes you to the start of the article. Use 重新分析 after a dynamic page finishes loading.
 
 **Interpreting the estimate.** The A1–C2 estimate uses offline vocabulary bands, word frequency and sentence length. The distribution counts occurrences of recognized words. Estimates are withheld below 30 English words or 50% coverage. Long pages are sampled. Layout, names and specialized terms can affect results. [See the method and data sources](docs/architecture.en.md#reading-analysis).
 
@@ -131,6 +144,28 @@ Select 练习 (Practice) in the bottom bar or click the review progress at the t
 
 **Practice a group.** Select a category and click 开始专项练习. Recall the meaning, reveal it, then rate your answer. Repeat just the misses at the end. Removing a card from the notebook preserves the card and its history. Restore automatic inclusion under 已移出, or miss the card again to bring it back. Drills run locally. Neither drills nor sentence practice affect daily limits, streaks, mastery or FSRS scheduling.
 
+### Personalized study and weekly report
+
+<p align="center">
+  <img src="docs/screenshots/shelf.png" width="31%" alt="Filter the reading library by source, level and progress">
+  <img src="docs/screenshots/story.png" width="31%" alt="A B1 story based on selected weak terms">
+  <img src="docs/screenshots/weekly.png" width="31%" alt="Comparison of two seven-day periods">
+</p>
+
+| Entry | How it works |
+| --- | --- |
+| 练习 → 听写 | Dictate up to 10 terms or saved sentences, listen slowly, check spelling and repeat misses. FSRS remains unchanged. |
+| 练习 → AI 短文 | Choose up to 10 terms manually or from the notebook and select an A1–C2 level. Generate a short story and listen to it. |
+| 练习 → 词汇量评估 | Self-rate five random terms from each level. The estimate sums each band’s reported recognition rate times the band size. The level is the highest consecutive band with at least four known items starting at A1. This sample only covers the bundled vocabulary. |
+| 统计 → 学习周报 | Compare the last seven days with the preceding seven for articles, focused reading time, cards saved, reviews and cloze attempts. Removing cards or articles affects totals. |
+| 统计 → AI 用量与费用 | See input and output tokens by provider and model. Enter rates per million tokens to estimate costs. Missing usage is counted separately. Check your provider’s bill for actual charges. |
+
+**Books and tags.** Expand a card to assign one custom book and up to 12 comma-separated tags. Clear and save to remove. Open 词书与标签 · 导出 to filter, drill or export the results. Anki imports the tab-separated text with front, back and tag columns. CSV and Markdown include meanings, sentences, sources and categories. Use a database backup to retain scheduling.
+
+**Side panel and shortcuts.** The button beside Settings keeps Otter open alongside web pages. Settings offers system, light and dark themes. Use 快捷键 to change the default Alt+Shift+O (popup), Alt+Shift+S (side panel) and Alt+Shift+L (library) in Chrome. Rebind conflicting combinations there. Configure or disable the bilingual shortcut in 网页阅读.
+
+Reading questions, stories and sentence feedback require direct model access and may incur fees. Story requests send selected terms and level. Quiz requests send the selected excerpt. Results stay in the current view.
+
 ## Model access and rewriting
 
 Use a model when you need an explanation tailored to a sentence or want to compare several ways to phrase an idea.
@@ -160,7 +195,7 @@ The screenshots use sample entries, translations and rewrites. For a custom endp
 
 **Explanation cache.** Otter shows 本地缓存 (Local cache) when it reuses an explanation for the same selection, sentence and model settings. Under 设置 → 收藏与缓存 → 解释缓存, set the lifetime (1–365 days, default 7) and capacity (1–2,000 entries, default 200). Click 保存设置 (Save settings) to apply changes, including 恢复默认 (Restore defaults). Age is measured from creation. Otter keeps the newest explanations when the limit drops. 清除缓存 (Clear cache) takes effect immediately and leaves saved vocabulary intact.
 
-**Privacy and costs.** The key is stored unencrypted in the extension’s local settings. Depending on the feature, direct mode sends a selection with context, a rewrite draft, a paragraph or a target term with your sentence to the chosen provider. Switching to direct mode turns hover translation off. Enabling it can trigger billable requests as you move over unhighlighted words. [Read the privacy guide](docs/privacy.en.md).
+**Privacy and costs.** The key is stored unencrypted in the extension’s local settings. Depending on the feature, direct mode sends a selection with context, a rewrite draft, a paragraph, a target term with your sentence, a quiz excerpt or story terms with a difficulty level to the chosen provider. Switching to direct mode turns hover translation off. Enabling it can trigger billable requests as you move over unhighlighted words. [Read the privacy guide](docs/privacy.en.md).
 
 ## Backups and recovery
 
@@ -182,10 +217,19 @@ Otter stores vocabulary in SQLite WASM on the current browser profile’s privat
 
 - Otter checks for changes when you enable automatic backups, at browser startup and hourly while Chrome is running. Each profile rotates through `otter-1.db` to `otter-7.db` under its own `Otter/auto-xxxxxxxx/` folder. Manual exports are separate.
 - Confirm the download if prompted. The backup page shows the latest successful backup time and filename.
-- Files include words, meanings, sentences and source URLs. They are unencrypted and exclude your API key. Keep a copy on another trusted device. Restore only databases exported by Otter. Failed imports leave your current vocabulary intact.
-- **Export a backup before upgrading.** Otter upgrades v1–v4 SQLite databases and accepts those backups. Version 5 preserves cards and study records. The notebook reads v4 review and cloze errors without guessing missing history. New backups include manual flags, dismissals and drills. Restore them with an extension that supports v5. Deleting a card also removes its study history.
+- Database backups contain cards, original sentences, sources, study records and saved articles. They exclude your API key. Keep backups safe.
+- **Export a backup before upgrading.** Otter upgrades SQLite v1–v5 databases and backups to v6 while preserving existing data. Restore new backups with a version supporting v6.
 
 </details>
+
+### Encrypted backups and device sync
+
+Open 设置 → 数据与备份 and use a passphrase of at least 12 characters to export or restore an encrypted `.otter` file. Lost passphrases cannot be recovered. The encrypted file limit is 128 MB. Regular `.db` files and scheduled backups remain unencrypted.
+
+1. Supply a trusted HTTPS/WebDAV file URL ending in `.otter`. The server must support GET, PUT, conditional writes and strong ETags. Enter a username and application password if needed.
+2. Push a snapshot from the first device. Pull and import it on the other device using the same URL and passphrase. Connection details stay in the current backup page.
+3. Merge adds only new card IDs and new article URLs. To transfer updated schedules, tags or progress for existing entries, back up the destination first and choose Replace. This overwrites the entire local card and reading library.
+4. Sync is manual. Pull and check your data before pushing a snapshot that replaces the remote copy. Pull again if the remote version changes during a write.
 
 ## Build from source
 
@@ -213,4 +257,4 @@ On Linux and macOS, run `./otter-extension.sh help` for options such as `./otter
 
 </details>
 
-[Architecture](docs/architecture.en.md) · [Data model](docs/data-model.en.md) · [Build troubleshooting](docs/build-troubleshooting.en.md) · [Icons](docs/design-icons.md)
+[Store preparation](docs/store.en.md) · [Architecture](docs/architecture.en.md) · [Data model](docs/data-model.en.md) · [Build troubleshooting](docs/build-troubleshooting.en.md) · [Icons](docs/design-icons.md)

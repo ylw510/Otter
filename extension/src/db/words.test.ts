@@ -152,7 +152,7 @@ it('upgrades the v1 database in place and accepts its original read-only backups
   `)
   const backup = sqlite.capi.sqlite3_js_db_export(db)
   const upgraded = openWords(sqlite, db)
-  expect(db.selectValue('PRAGMA user_version')).toBe(5)
+  expect(db.selectValue('PRAGMA user_version')).toBe(6)
   expect(upgraded.list()).toEqual([{ id: 'old', word: 'paws', translation: '爪子', created_at: 42, mastery: 'new', encounters: 0 }])
   const copy = setup().words
   expect(copy.restore(backup, 'replace')).toEqual({ imported: 1, skipped: 0 })
@@ -245,7 +245,7 @@ it.each([2, 3])('upgrades v%i in place and imports old snapshots without losing 
   if (version === 3) words.recordEncounters([card.id])
   db.exec("UPDATE words SET reviewed_on='2026-01-01'")
   const rated = words.list()[0]
-  db.exec('DROP TABLE drills; DROP TABLE focus_flags; DROP TABLE study_days; ALTER TABLE words DROP COLUMN priority; ALTER TABLE words DROP COLUMN practiced_on; ALTER TABLE words DROP COLUMN schedule;')
+  db.exec('DROP TABLE library; DROP TABLE labels; DROP TABLE drills; DROP TABLE focus_flags; DROP TABLE study_days; ALTER TABLE words DROP COLUMN priority; ALTER TABLE words DROP COLUMN practiced_on; ALTER TABLE words DROP COLUMN schedule;')
   if (version === 2) db.exec('ALTER TABLE words DROP COLUMN encounters')
   db.exec('PRAGMA user_version=' + version)
   const backup = sqlite.capi.sqlite3_js_db_export(db)
@@ -372,7 +372,7 @@ it('rejects stale cloze questions and keeps private scheduling data out of hover
 it('preserves v4 mistakes on upgrade and restore, including same-day ratings and cloze', () => {
   const { db, words } = setup()
   const { id } = words.create(input)
-  db.exec('DROP TABLE drills; DROP TABLE focus_flags; PRAGMA user_version=4')
+  db.exec('DROP TABLE library; DROP TABLE labels; DROP TABLE drills; DROP TABLE focus_flags; PRAGMA user_version=4')
   db.exec('INSERT INTO study_days VALUES(?,?,3,1,0)', { bind: [id, localDay()] })
   const old = sqlite.capi.sqlite3_js_db_export(db)
   const upgraded = openWords(sqlite, db)
@@ -408,4 +408,27 @@ it('keeps drills independent, backs up flags, reopens on mistakes and cascades d
   expect(copy.list()[0].focus).toBeUndefined()
   copy.remove(id)
   expect(copy.mistakes()).toEqual([])
+})
+
+it('migrates v5 and round-trips books, articles and daily progress without losing cards', () => {
+  const { db, words } = setup()
+  const card = words.create(input)
+  db.exec('DROP TABLE labels; DROP TABLE library; PRAGMA user_version=5')
+  const old = sqlite.capi.sqlite3_js_db_export(db)
+  const data = openWords(sqlite, db)
+  data.library({ action: 'labels', id: card.id, labels: { book: 'Speak', tags: ['x','x'] } })
+  const story = { url: input.source_url, title: 'Sea', site: 'example.org', text: 'Otters swim.', level: 'A1', total: 2, unfamiliar: 1, truncated: false }
+  const id = data.library({ action: 'save', story }).id!
+  expect(data.library({ action: 'save', story }).id).toBe(id)
+  data.library({ action: 'progress', id, position: 1, progress: 80, seconds: 16 })
+  data.library({ action: 'progress', id, position: 0, progress: 5, seconds: 1 })
+  const copy = setup().words
+  expect(copy.restore(data.snapshot().data, 'merge').articles).toBe(1)
+  expect(copy.list()[0]).toMatchObject({ book: 'Speak', tags: ['x'] })
+  expect(copy.library({ action: 'open', id }).story).toMatchObject({ text: story.text, progress: 80, position: 0, days: { [localDay()]: 17 } })
+  expect(copy.library({ action: 'list' }).list![0]).not.toHaveProperty('text')
+  expect(() => copy.library({ action: 'progress', id, position: 0, progress: 101, seconds: 1 })).toThrow()
+  copy.restore(old, 'replace')
+  expect(copy.library({ action: 'list' }).list).toEqual([])
+  expect(copy.list()[0].book).toBeUndefined()
 })

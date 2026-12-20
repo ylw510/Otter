@@ -1,3 +1,5 @@
+import { countRequest } from './usage'
+import { lessonPrompt, questions, type Lesson } from '../reader/lessons'
 import { formatSummary, type Topic } from '../analysis'
 import { validateDirect, type DirectConfig } from '../config/direct'
 import { DEFAULT_STYLES, type ExplainRequest, type RewriteRequest, type Feedback, type SentenceTask } from '../types'
@@ -37,7 +39,7 @@ async function limitMessage(res: Response, cfg: DirectConfig) {
   return prefix + '未说明限制原因，请检查 API 额度或稍后重试'
 }
 
-async function complete(cfg: DirectConfig, system: string, input: { text: string; sentence?: string }) {
+async function complete(cfg: DirectConfig & { incognito?: boolean }, system: string, input: { text: string; sentence?: string }) {
   const url = validateDirect(cfg)
   if (!input.text.trim() || input.text.length > 5000) throw new Error('请输入 1 到 5000 个字符')
   const res = await fetch(url, {
@@ -61,6 +63,7 @@ async function complete(cfg: DirectConfig, system: string, input: { text: string
   if (res.status === 429) throw new Error(await limitMessage(res, cfg))
   if (!res.ok) throw new Error(`模型请求失败（${res.status}），请检查 API 地址和模型名称`)
   const data = await res.json().catch(() => null)
+  if (!cfg.incognito) await countRequest(cfg,data?.usage)
   const content = data?.choices?.[0]?.message?.content
   if (typeof content !== 'string' || !content.trim()) throw new Error(INVALID)
   return content.trim()
@@ -78,8 +81,14 @@ const instructions: Record<Topic, string> = {
   phrase: '判断原句中选词是否属于固定搭配或短语动词，给出完整表达及含义。证据不足时说明。',
 }
 
-export function createDirectClient(cfg: DirectConfig) {
+export function createDirectClient(config: DirectConfig, incognito=false) {
+  const cfg={ ...config, incognito }
   return {
+    async lesson(task: Lesson) {
+      const { system, input } = lessonPrompt(task)
+      const result = await complete(cfg,system,input)
+      return task.kind === 'quiz' ? { questions: questions(result) } : { story: result }
+    },
     async paragraph(text: string) {
       if (typeof text !== 'string') throw new Error('无效的段落')
       const translation = await complete(cfg,

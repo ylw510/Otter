@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Reports } from './Reports'
 import { Icon } from '../../Icon'
 import { levels, levelNames } from '../../learning'
 import { learningStats } from '../../statistics'
@@ -83,6 +84,7 @@ export function Statistics({ words, day }: { words: Word[]; day: string }) {
           <Icon name="streak" size={16} />连续学习 {stats.streak} 天
         </div>
       </div>
+      <Reports words={words} activity={activity} day={day}/>
       <div className="mb-2 flex items-center justify-between">
         <h3 className="text-sm font-bold">今日表现</h3>
         <time dateTime={day} className="text-xs text-otter-muted">{Number(day.slice(5, 7))} 月 {Number(day.slice(8))} 日</time>

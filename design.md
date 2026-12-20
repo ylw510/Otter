@@ -19,3 +19,13 @@ Otter 把收藏、阅读和写作放在浏览器中。安装扩展后即可使�
 设置分为「阅读与学习」「翻译与模型」「数据与支持」。二级页面固定保存按钮，未保存时返回会提示确认放弃修改。数据与备份继续在独立标签页打开。
 
 参阅[扩展架构](docs/architecture.md)、[词库格式](docs/data-model.md)和[隐私说明](docs/privacy.md)。
+
+## 阅读中心与练习入口
+
+弹窗和侧边栏保留「词库、阅读、练习、统计」。阅读中心在「当前网页」和「阅读库」之间切换。当前页并排放置「沉浸阅读」和「稍后阅读」，下方提示两种操作均保存正文。独立阅读页集中放置排版、翻译和跟读控制，不占用底部入口。
+
+[侧边栏](docs/screenshots/panel.png) · [深色模式](docs/screenshots/dark.png) · [阅读页](docs/screenshots/reader.png)
+
+练习首页优先显示当日复习和原句填空，听写、AI 短文及词汇量评估作为单独练习。统计页展示周报和模型用量。设置汇总外观、快捷键和数据迁移入口。
+
+[听写](docs/screenshots/dictation.png) · [词汇量评估](docs/screenshots/assessment.png) · [周报](docs/screenshots/weekly.png)

@@ -12,6 +12,7 @@ type Props = {
   day: string
   plan: ReturnType<typeof dailyReview>
   limit: number
+  extra: (mode:string)=>void
   coach: () => void
   notebook: () => void
   review: () => void
@@ -21,7 +22,7 @@ type Props = {
   stats: () => void
 }
 
-export function StudyHub({ words, day, plan, limit, coach, notebook, review, practice, configure, list, stats }: Props) {
+export function StudyHub({ words, day, plan, limit, extra, coach, notebook, review, practice, configure, list, stats }: Props) {
   const [index, setIndex] = useState<Map<string, string[]>>()
   useEffect(() => {
     void inflectionIndex().then(setIndex).catch(() => setIndex(new Map()))
@@ -83,6 +84,9 @@ export function StudyHub({ words, day, plan, limit, coach, notebook, review, pra
         <strong className="flex items-center gap-1 text-otter-accent"><Icon name="book" size={15} />错题本</strong>
         <span className="text-[11px] text-otter-muted">薄弱词专项练习</span>
       </button>
+    </div>
+    <div className="mt-3 flex gap-1">
+      {['听写','AI 短文','词汇量评估'].map(t=><button className="chip flex-1" key={t} onClick={()=>extra(t)}>{t}</button>)}
     </div>
     {error && <p role="alert" className="text-xs text-otter-danger">{error}</p>}
     <div className="mt-3 grid grid-cols-2 gap-2">

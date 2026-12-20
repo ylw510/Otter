@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { contentPreferences,loadAppConfig } from '../config/appConfig'
 import { STORAGE_KEYS } from '../constants'
 import { dailyReview, defaultStudy, localDay, readStudySettings } from '../learning'
 import { getActivity, getWords } from '../utils/storage'
@@ -23,6 +24,14 @@ export function useStudy() {
       .then(value => { if (value?.speech && value.translationMode) setPreferences(value) }).catch(() => {})
     void chrome.storage.local.get(STORAGE_KEYS.study)
       .then(data => setSettings(readStudySettings(data[STORAGE_KEYS.study]))).catch(() => {})
+    const update=(changes:Record<string,unknown>)=>{
+      if (Object.values(STORAGE_KEYS).some(key=>key in changes)) void loadAppConfig().then(cfg=>{
+        setSettings(cfg.study)
+        setPreferences(contentPreferences(cfg))
+      }).catch(()=>{})
+    }
+    chrome.storage.onChanged.addListener(update)
+    return ()=>chrome.storage.onChanged.removeListener(update)
   }, [])
 
   useEffect(() => {

@@ -17,3 +17,13 @@ Reading offers original, full bilingual and hover modes above the analysis. The 
 Settings groups web reading, speech and the study plan together. Translation and cache preferences share a second group. Backup and diagnostics share the last group. Detail screens keep Save visible. Leaving an edited screen requires confirmation before discarding changes.
 
 See [architecture](docs/architecture.en.md), [database format](docs/data-model.en.md) and [privacy](docs/privacy.en.md).
+
+## Reading center and practice
+
+The popup and side panel retain Vocabulary, Reading, Practice and Statistics. The reading center switches between the active page and the local library. Read now and Save for later share a notice that both save article text. Typography, translation and shadowing controls live in a separate reader tab.
+
+[Side panel](docs/screenshots/panel.png) · [Dark mode](docs/screenshots/dark.png) · [Reader](docs/screenshots/reader.png)
+
+Daily reviews and cloze tasks lead the practice page. Dictation, AI stories and vocabulary estimates have separate exercises. Statistics includes weekly reports and model usage. Settings groups appearance, shortcuts and migration.
+
+[Dictation](docs/screenshots/dictation.png) · [Self-assessment](docs/screenshots/assessment.png) · [Weekly report](docs/screenshots/weekly.png)

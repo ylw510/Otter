@@ -1,5 +1,7 @@
 import type { Database, Sqlite3Static, SqlValue } from '@sqlite.org/sqlite-wasm'
 import { defaultStudy, dueAt, isMastery, localDay, validLimit } from '../learning'
+import { MIGRATE_V6, importLibrary, manageLibrary } from './library'
+import type { LibraryRequest } from '../reader/library'
 import { rate, validSchedule } from '../schedule'
 import { wordMeaning } from '../utils/wordMeaning'
 import type {
@@ -9,7 +11,7 @@ import type {
 import type { DatabaseInfo, ImportMode, ImportResult } from './protocol'
 
 const APP_ID = 0x4f545452 // OTTR
-const VERSION = 5
+const VERSION = 6
 const ORIGINAL_COLUMNS = 'id, word, sentence, translation, explanation, source_url, source_site, source_title, created_at'
 const V2_COLUMNS = `${ORIGINAL_COLUMNS}, mastery, reviewed_on`
 const V3_COLUMNS = `${V2_COLUMNS}, encounters`
@@ -19,7 +21,7 @@ const CHANGE = 'UPDATE meta SET revision = lower(hex(randomblob(16)))'
 
 function checkVersion(db: Database) {
   const version = db.selectValue('PRAGMA user_version')
-  if (db.selectValue('PRAGMA application_id') !== APP_ID || (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== VERSION)) {
+  if (db.selectValue('PRAGMA application_id') !== APP_ID || (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== VERSION)) {
     throw new Error('请选择当前版本的 Otter 数据库文件')
   }
   return version
@@ -36,7 +38,8 @@ function validDay(day: string) {
 function asWord(row: Record<string, SqlValue>): Word {
   // STRICT tables enforce column types. Omit nullable fields in extension messages.
   const { schedule, priority, ...fields } = row
-  const word: Word = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== null)) as Omit<Word, 'schedule' | 'priority'>
+  const word: Word = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== null)) as Omit<Word, 'schedule' | 'priority' | 'tags'>
+  if (row.tags) word.tags = JSON.parse(String(row.tags))
   if (priority) word.priority = true
   if (schedule != null) {
     try {
@@ -116,7 +119,7 @@ const MIGRATE_V5 = `
     missed INTEGER NOT NULL CHECK(missed BETWEEN 0 AND attempts),
     PRIMARY KEY (word_id, day)
   ) STRICT;
-  PRAGMA user_version=${VERSION};
+  PRAGMA user_version=5;
 `
 
 export function openWords(sqlite: Sqlite3Static, db: Database) {
@@ -130,7 +133,8 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
       if (version === 1) db.exec(MIGRATE_V2)
       if (version < 3) db.exec(MIGRATE_V3)
       if (version < 4) db.exec(MIGRATE_V4)
-      db.exec(MIGRATE_V5)
+      if (version < 5) db.exec(MIGRATE_V5)
+      db.exec(MIGRATE_V6)
     })
   }
 
@@ -141,6 +145,7 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
       if (version >= 2) reference.exec(MIGRATE_V2)
       if (version >= 3) reference.exec(MIGRATE_V3)
       if (version >= 4) reference.exec(MIGRATE_V4)
+      if (version >= 5) reference.exec(MIGRATE_V5)
       return schema(reference)
     } finally {
       reference.close()
@@ -174,7 +179,7 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
         throw new Error('数据库结构不符或文件损坏')
       }
       return db.transaction(() => {
-        if (mode === 'replace') db.exec('DELETE FROM words')
+        if (mode === 'replace') db.exec('DELETE FROM words; DELETE FROM library')
         const insert = db.prepare(INSERT + ' ON CONFLICT(id) DO NOTHING')
         const added = new Set<string>()
         let imported = 0
@@ -222,8 +227,9 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
             },
           })
         }
-        if (imported || mode === 'replace') db.exec(CHANGE)
-        return { imported, skipped }
+        const articles = version >= 6 ? importLibrary(db, source, added) : 0
+        if (articles || imported || mode === 'replace') db.exec(CHANGE)
+        return { imported, skipped, ...(articles ? { articles } : {}) }
       })
     } finally {
       source.close()
@@ -249,6 +255,7 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
 
   return {
     info,
+    library: (request: LibraryRequest) => manageLibrary(db, request, CHANGE),
     mistakes: () => db.selectObjects(`SELECT word_id AS id, day, sum(forgot) AS forgot,
       sum(spelling) AS spelling, sum(missed) AS missed, sum(drills) AS drills FROM (
         SELECT word_id, day, ratings-remembered AS forgot, coalesce(cloze=0,0) AS spelling, 0 AS missed, 0 AS drills
@@ -274,7 +281,7 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
       })
     },
     restore,
-    list: () => db.selectObjects(`SELECT ${COLUMNS}, state AS focus FROM words LEFT JOIN focus_flags ON words.id=focus_flags.word_id ORDER BY created_at DESC, id DESC`).map(asWord),
+    list: () => db.selectObjects(`SELECT ${COLUMNS}, state AS focus, book, tags FROM words LEFT JOIN labels ON words.id=labels.word_id LEFT JOIN focus_flags ON words.id=focus_flags.word_id ORDER BY created_at DESC, id DESC`).map(asWord),
     highlights: () => db.selectObjects(
       "SELECT id, word, mastery FROM words WHERE mastery != 'mastered' ORDER BY mastery='new' DESC, created_at DESC, id DESC",
     ) as Omit<HighlightTerm, 'forms'>[],

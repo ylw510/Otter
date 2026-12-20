@@ -274,6 +274,8 @@ npm run lint:extension
 npm run pack:extension
 ```
 
+CI 仅在 Ubuntu 上运行。默认打包后，可在仓库根目录运行 `python3 scripts/verify-extension-zip.py` 复现 CI 的 ZIP 检查。脚本使用 Python 3 标准库，校验 CRC、清单版本和关键资源，并逐文件比对 ZIP 与 `build/extension/`。
+
 压缩包生成在 `build/releases/otter-extension.zip`。也可在 `extension/` 中运行 `npm ci` 和 `npm run build`，产物位于 `extension/dist/`。
 
 Linux 和 macOS 可运行 `./otter-extension.sh help` 查看参数，例如 `./otter-extension.sh pack -o ~/Downloads` 或 `./otter-extension.sh pack -o /mnt/hgfs/Share --no-zip`。

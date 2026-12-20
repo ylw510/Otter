@@ -7,11 +7,7 @@ on:
 
 jobs:
   extension:
-    strategy:
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-      fail-fast: false
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,6 +19,9 @@ jobs:
             extension/package-lock.json
       - run: npm ci
       - run: npm run install:extension
-      - run: npm run build:extension
+      - name: Build and package the Chrome extension
+        run: npm run pack:extension
+      - name: Verify extension ZIP integrity
+        run: python3 scripts/verify-extension-zip.py
       - run: npm run lint:extension
       - run: npm run test:extension

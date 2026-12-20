@@ -19,3 +19,10 @@ it('rejects incomplete or missing structured meanings', () => {
   expect(() => formatSummary('{"meaning":')).toThrow('不完整')
   expect(() => formatSummary('{"meaning":42}')).toThrow('未返回释义')
 })
+
+it('preserves domain, sentence translation and secondary meanings outside the main definition', () => {
+  const fields = { domain: '软件开发', context: '这里指软件库。', translation: '这个库显得臃肿。', other: '身体浮肿' }
+  const summary = formatSummary(JSON.stringify({ ...fields, pos: 'adj.', meaning: '臃肿的' }))
+  expect(splitSummary(summary)).toEqual({ ...fields, meaning: 'adj. 臃肿的' })
+  expect(formatSummary('{"meaning":"译文","translation":"译文"}')).toBe('译文')
+})

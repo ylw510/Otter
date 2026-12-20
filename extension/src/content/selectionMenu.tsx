@@ -1,6 +1,7 @@
 import { selectedParagraphs, translateSelection } from './bilingual'
-import { AnalysisPanel } from '../AnalysisPanel'
-import { splitSummary } from '../analysis'
+import { Explanation } from '../Explanation'
+import { requestContext, type Evidence, type Passage } from '../explainContext'
+import { nearby } from './passage'
 import { speakText } from '../utils/speakText'
 import { Icon } from '../Icon'
 /* Content script entry: exports init hook + inline UI — not Fast Refresh oriented */
@@ -48,6 +49,8 @@ function eventPathIncludesBrandHost(e: Event): boolean {
 }
 
 type MenuProps = {
+  page: Passage
+  source: ReturnType<typeof selectionSource>
   paragraphs: HTMLElement[]
   phrase?: PhraseMatch
   sentence: string
@@ -58,7 +61,7 @@ type MenuProps = {
   onDone: () => void
 }
 
-function FloatingMenu({ paragraphs, phrase, text, sentence, top, left, above, onDone }: MenuProps) {
+function FloatingMenu({ source, page, paragraphs, phrase, text, sentence, top, left, above, onDone }: MenuProps) {
   const [toast, setToast] = useState<string | null>(null)
   const [isError, setIsError] = useState(false)
   const [subject, setSubject] = useState(text)
@@ -68,6 +71,8 @@ function FloatingMenu({ paragraphs, phrase, text, sentence, top, left, above, on
   const [saving, setSaving] = useState(false)
   const [progress, setProgress] = useState('')
   const browser = preferences.translationMode === 'browser'
+  const [scope, setScope] = useState<Evidence>()
+  const [preview, setPreview] = useState(false)
   const [result, setResult] = useState<ExplainResponse | null>(null)
 
   useEffect(() => {
@@ -128,7 +133,7 @@ function FloatingMenu({ paragraphs, phrase, text, sentence, top, left, above, on
       word: expression?.term ?? (result ? subject : text),
       sentence,
       explanation: expression?.meaning ?? result?.explanation,
-      ...selectionSource(),
+      ...source,
     }
     try {
       await saveWord(payload)
@@ -143,6 +148,7 @@ function FloatingMenu({ paragraphs, phrase, text, sentence, top, left, above, on
   }
 
   const handleExplain = async (term = text) => {
+    setPreview(false)
     setSubject(term)
     setIpa('')
     setToast(null)
@@ -152,7 +158,9 @@ function FloatingMenu({ paragraphs, phrase, text, sentence, top, left, above, on
     setProgress(browser ? '正在翻译…' : '正在查询释义…')
     setResult(null)
     try {
-      setResult(await explain({ text: term, sentence }, setProgress))
+      const context = browser ? undefined : requestContext(preferences, page, 'click')
+      setScope(context)
+      setResult(await explain({ text: term, sentence, context }, setProgress))
     } catch (error) {
       setToast(error instanceof Error ? error.message : '获取释义失败')
       setIsError(true)
@@ -166,7 +174,6 @@ function FloatingMenu({ paragraphs, phrase, text, sentence, top, left, above, on
     maxHeight: Math.max(80, (above ? top - 20 : window.innerHeight - top - 62)),
     ...(above ? { bottom: window.innerHeight - top + 8 } : { top: top + 50 }),
   }
-  const summary = splitSummary(result?.explanation ?? '')
   const busy = saving || !!progress || (!!toast && !isError)
 
   return (
@@ -181,8 +188,8 @@ function FloatingMenu({ paragraphs, phrase, text, sentence, top, left, above, on
             onClick={e => { if (e.isTrusted) read(sentence) }}>原句</button>
         )}
         <button type="button" className="primary" title={`${APP_NAME} · 保存到词汇表`}
-          disabled={busy || result?.saved} onClick={() => void handleSave()}>
-          <Icon name="bookmark" size={16} /> {result?.saved ? '已保存' : saving ? '保存中' : result && subject !== text ? '保存短语' : '保存'}
+          disabled={busy || preview || result?.saved} onClick={() => void handleSave()}>
+          <Icon name="bookmark" size={16} /> {preview || result?.needsUpdate ? '待确认' : result?.saved ? '已保存' : saving ? '保存中' : result && subject !== text ? '保存短语' : '保存'}
         </button>
         <button type="button" disabled={busy} onClick={e => { if (e.isTrusted) void handleExplain() }}>
           <Icon name="book" size={16} /> {browser ? '翻译' : '解释'}
@@ -219,17 +226,21 @@ function FloatingMenu({ paragraphs, phrase, text, sentence, top, left, above, on
         <div className="surface explanation" style={feedbackPosition} aria-label="选词释义">
           <div className="heading">
             <Icon name="book" /> {subject}
-            {result.cached && <small>本地缓存</small>}
+            {result.cached && !preview && <small>本地缓存</small>}
             <button className="close" aria-label="关闭释义" onClick={onDone}>
               <Icon name="close" />
             </button>
           </div>
           {ipa && <div className="phonetic">美 <span lang="en-US-fonipa">{ipa}</span></div>}
-          <div role="status">{summary.meaning}</div>
-          {summary.context && <div className="context"><strong>当前语境</strong> {summary.context}</div>}
+          {browser ? <div role="status">{result.explanation}</div> :
+            <Explanation text={subject} sentence={sentence} page={page} prefs={preferences}
+              initial={result} scope={scope} onPreview={setPreview}
+              apply={async value => {
+                await saveWord({ word: subject, sentence, ...source, explanation: value })
+                setResult({ explanation: value, saved: true })
+              }} />}
           {actionError && <div className="save-error" role="alert">{actionError}</div>}
           {result.saved === false && <div className="save-error" role="alert">自动收藏失败，请点击「保存」重试。</div>}
-          {!browser && <AnalysisPanel text={subject} sentence={sentence} />}
         </div>
       )}
       {toast && (
@@ -284,7 +295,11 @@ export function initSelectionMenu() {
       const margin = Math.min(192, window.innerWidth / 2)
       const left = Math.max(margin, Math.min(center, window.innerWidth - margin))
 
-      const { sentence, offset } = selectionContext(selected) ?? { sentence: '', offset: 0 }
+      const direct = preferences.translationMode === 'direct'
+      const info = direct ? nearby(selection?.rangeCount ? selection.getRangeAt(0) : undefined, selected) : undefined
+      const source = selectionSource()
+      const page = { ...info?.passage, title: source.source_title, site: source.source_site }
+      const { sentence, offset } = (direct ? info : selectionContext(selected)) ?? { sentence: selected, offset: 0 }
       const phrase = selected.length <= 120 && /[a-z]/i.test(selected)
         ? phraseAt(sentence, offset, selected.length) : undefined
       const target = selection?.anchorNode?.parentElement
@@ -295,7 +310,8 @@ export function initSelectionMenu() {
       }
       reactRoot?.render(
         <FloatingMenu
-          key={JSON.stringify([selected, sentence, offset])}
+          key={JSON.stringify([selected, sentence, offset, page])}
+          source={source} page={page}
           paragraphs={selection?.rangeCount ? selectedParagraphs(selection.getRangeAt(0)) : []}
           phrase={phrase}
           sentence={sentence}

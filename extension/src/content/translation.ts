@@ -11,6 +11,8 @@ export function initPreferences(onChange: () => void) {
     if (!value?.translationMode) return
     setSurfaceTheme(value.theme)
     preferences.bilingualKey = value.bilingualKey
+    preferences.contextMode = value.contextMode
+    preferences.contextAccepted = value.contextAccepted
     preferences.speech = value.speech ?? defaultSpeech
     preferences.translationMode = value.translationMode
     preferences.hoverTranslateEnabled = value.hoverTranslateEnabled

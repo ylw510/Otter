@@ -1,3 +1,4 @@
+import { modelInput } from '../explainContext'
 import { countRequest } from './usage'
 import { lessonPrompt, questions, type Lesson } from '../reader/lessons'
 import { formatSummary, type Topic } from '../analysis'
@@ -39,7 +40,7 @@ async function limitMessage(res: Response, cfg: DirectConfig) {
   return prefix + '未说明限制原因，请检查 API 额度或稍后重试'
 }
 
-async function complete(cfg: DirectConfig & { incognito?: boolean }, system: string, input: { text: string; sentence?: string }) {
+async function complete(cfg: DirectConfig & { incognito?: boolean }, system: string, input: Record<string, string>) {
   const url = validateDirect(cfg)
   if (!input.text.trim() || input.text.length > 5000) throw new Error('请输入 1 到 5000 个字符')
   const res = await fetch(url, {
@@ -122,17 +123,24 @@ export function createDirectClient(config: DirectConfig, incognito=false) {
       return { grammar: field('grammar'), usage: field('usage'), improved: field('improved'),
         reason: field('reason'), example: field('example'), translation: field('translation') }
     },
-    async explain({ text, sentence, topic }: ExplainRequest) {
-      const input = { text, sentence: sentence?.slice(0, 5000) }
+    async explain(request: ExplainRequest) {
+      const { topic } = request
+      const input = modelInput(request)
       if (topic !== undefined) {
         if (!Object.hasOwn(instructions, topic)) throw new Error('未知的解析项目')
         const explanation = await complete(cfg,
-          '针对所选英文及其语境，仅用简洁中文和必要的英文回答以下一项。使用纯文本，不加标题或 Markdown。' +
+          '结合原句、前后文判断语境。优先使用指定领域 domain，domainHint 仅作参考。仅用简洁中文和必要的英文回答以下一项。使用纯文本，不加标题或 Markdown。' +
           instructions[topic], input)
         return { explanation }
       }
       const reply = await complete(cfg,
-        'Explain the selected English text in Simplified Chinese. Return only a JSON object with string fields pos (part of speech abbreviation such as n. or v., blank for sentences), meaning (brief definition or faithful sentence translation), context (one short sentence explaining usage here, blank if no useful context). No examples, markdown or other fields.',
+        '用简体中文解释 text 在 sentence 中的确切含义。先识别领域、词性、修饰对象、搭配和指代，再结合前后文消歧。' +
+        'domain 是用户指定领域，优先采用。domainHint、标题和站点只作线索，不能压过正文。术语按该领域的自然中文表达。' +
+        '多义词要根据修饰对象区分技术比喻和字面义。例如 library 在 SDK 讨论中可指软件库，在借阅场景中则指图书馆。' +
+        '证据不足就注明不确定，不虚构原因。只返回 JSON 对象，所有值为字符串，无 Markdown。' +
+        'pos 为词性缩写，meaning 只写此处的短释义，domain 为简短中文领域，context 用一句话说明此处修饰谁或指什么，' +
+        'translation 为完整原句的自然中文翻译，other 为最多两个不同语境的常见义（带语境标签）。不要混入主释义。' +
+        '若选中整句则 meaning 直接翻译，避免重复。缺失或不适用的字段留空。',
         input)
       return { explanation: formatSummary(reply) }
     },

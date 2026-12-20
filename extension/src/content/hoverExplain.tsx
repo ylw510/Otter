@@ -4,7 +4,10 @@ import { SavedHover } from './SavedHover'
 import { highlightAt } from './vocabularyHighlight'
 import type { Root } from 'react-dom/client'
 import { mountSurface } from './mount'
-import { getContextSentence } from '../utils/dom'
+import { siteLabel } from '../utils/dom'
+import { nearby } from './passage'
+import { requestContext } from '../explainContext'
+import { splitSummary } from '../analysis'
 import { explain, preferences } from './translation'
 import { DOM_ID_PREFIX, prefixedDomId } from '../brand'
 
@@ -66,7 +69,12 @@ function getHoveredWord(e: MouseEvent) {
     return null
   }
   const raw = range.toString().trim().replace(/[^a-zA-Z'-]/g, '')
-  return raw.length > 1 ? { text: raw, sentence: getContextSentence(raw, range).slice(0, 240) } : null
+  if (raw.length < 2) return null
+  if (preferences.translationMode === 'browser') return { text: raw }
+  const info = nearby(range, raw)
+  const page = { ...info?.passage, title: document.title, site: siteLabel() }
+  return { text: raw, sentence: info?.sentence ?? raw,
+    context: requestContext(preferences, page, 'hover') }
 }
 
 type TipProps = {
@@ -104,7 +112,9 @@ async function runHoverExplain(e: MouseEvent) {
   )
 
   try {
-    const { explanation: body } = await explain(word, 'hover')
+    const { explanation } = await explain(word, 'hover')
+    const { meaning, context } = splitSummary(explanation)
+    const body = [meaning, context].filter(Boolean).join(' · ')
     if (e !== lastEvent) return
     hoverRoot?.render(<TooltipView left={left} top={top} body={body} loading={false} />)
   } catch (error) {

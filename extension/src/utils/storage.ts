@@ -44,6 +44,10 @@ export function saveWord(payload: SaveWordRequest): Promise<Pick<Word, 'id' | 'w
   return writeWord({ type: 'SAVE_WORD', payload })
 }
 
+export function updateExplanation(id: string, explanation: string) {
+  return writeWord({ type: 'UPDATE_WORD', payload: { id, explanation } })
+}
+
 export function updateWord(id: string, translation: string) {
   return writeWord({ type: 'UPDATE_WORD', payload: { id, translation } })
 }

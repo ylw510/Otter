@@ -29,11 +29,24 @@ export function formatSummary(reply: string) {
   const meaning = field(data.meaning)
   if (!meaning) throw new Error('模型未返回释义，请重试')
   const context = field(data.context)
-  return [field(data.pos), meaning].filter(Boolean).join(' ') + (context ? separator + context : '')
+  const domain = field(data.domain).slice(0, 28)
+  const translation = field(data.translation)
+  const other = field(data.other)
+  return [field(data.pos), meaning].filter(Boolean).join(' ') + (context ? separator + context : '') +
+    (domain ? '\n领域：' + domain : '') + (translation && translation !== meaning ? '\n原句翻译：' + translation : '') +
+    (other ? '\n其他常见含义：' + other : '')
 }
 
 export function splitSummary(text: string) {
-  const index = text.indexOf(separator)
-  return index < 0 ? { meaning: text, context: '' } :
-    { meaning: text.slice(0, index), context: text.slice(index + separator.length) }
+  const [main, ...details] = text.split(/\n(?=领域：|原句翻译：|其他常见含义：)/)
+  const index = main.indexOf(separator)
+  const result: { meaning: string; context: string; domain?: string; translation?: string; other?: string } =
+    index < 0 ? { meaning: main, context: '' } :
+      { meaning: main.slice(0, index), context: main.slice(index + separator.length) }
+  for (const line of details) {
+    if (line.startsWith('领域：')) result.domain = line.slice(3)
+    if (line.startsWith('原句翻译：')) result.translation = line.slice(5)
+    if (line.startsWith('其他常见含义：')) result.other = line.slice(7)
+  }
+  return result
 }

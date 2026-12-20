@@ -10,6 +10,8 @@ import { translateInBrowser } from '../content/browserTranslator'
 import { ParagraphTranslator } from '../content/paragraphTranslator'
 import { STORAGE_KEYS } from '../constants'
 import { library, splitStory, type Story } from './library'
+import { Explanation } from '../Explanation'
+import { requestContext, type Evidence, type Passage } from '../explainContext'
 import { Quiz } from './Quiz'
 import mascot from '../../icons/icon48.png'
 import type { Word } from '../types'
@@ -37,6 +39,15 @@ export function Reader({ id }: { id: string }) {
 
 type Translation = '英文' | '双语' | '点译'
 type Line = { text: string; index: number }
+type LookupItem = { text: string; sentence: string; meaning?: string; index: number }
+
+function nearbyLines(paragraphs: Line[][], index: number): Passage {
+  const n = paragraphs.findIndex(p => p.some(l => l.index === index))
+  const i = paragraphs[n].findIndex(l => l.index === index)
+  const join = (lines?: Line[]) => lines?.map(l => l.text).join('')
+  return { before: join(paragraphs[n].slice(0, i)), after: join(paragraphs[n].slice(i + 1)),
+    previousParagraph: join(paragraphs[n - 1]), nextParagraph: join(paragraphs[n + 1]) }
+}
 
 function Page({ story, words }: { story: Story; words: Word[] }) {
   const { speech, translationMode } = useContext(ReadingPreferences)
@@ -71,7 +82,7 @@ function Page({ story, words }: { story: Story; words: Word[] }) {
   const [seek, seekTo] = useState(0)
   const [error, report] = useState('')
   const [quiz, showQuiz] = useState(false)
-  const [lookup, show] = useState<{ text: string; sentence: string; meaning?: string }>()
+  const [lookup, show] = useState<LookupItem>()
   const [forms, setForms] = useState(new Map<string, string[]>())
   const [paper, style] = useState(() => localStorage.otterPaper || '跟随')
   const [size, font] = useState(() => Number(localStorage.otterFont) || 21)
@@ -247,7 +258,8 @@ function Page({ story, words }: { story: Story; words: Word[] }) {
     const line = range.getRangeAt(0).startContainer.parentElement?.closest<HTMLElement>('[data-line]')
     if (!line || !line.contains(range.getRangeAt(0).startContainer)) return
     play(false)
-    show({ text, sentence: lines[Number(line.dataset.line)].text.trim() })
+    const index = Number(line.dataset.line)
+    show({ text, index, sentence: lines[index].text.trim() })
   }
   const original = useMemo(
     () =>
@@ -263,8 +275,8 @@ function Page({ story, words }: { story: Story; words: Word[] }) {
                 key={hit.start}
                 tabIndex={0}
                 data-level={word.mastery}
-                onMouseEnter={() => show({ text: word.word, meaning: wordMeaning(word), sentence: line.text })}
-                onFocus={() => show({ text: word.word, meaning: wordMeaning(word), sentence: line.text })}
+                onMouseEnter={() => show({ text: word.word, index: line.index, meaning: wordMeaning(word), sentence: line.text.trim() })}
+                onFocus={() => show({ text: word.word, index: line.index, meaning: wordMeaning(word), sentence: line.text.trim() })}
               >
                 {line.text.slice(hit.start, hit.end)}
               </mark>,
@@ -403,7 +415,8 @@ function Page({ story, words }: { story: Story; words: Word[] }) {
         </button>
       </article>
       {lookup && !hidden && (
-        <Lookup key={lookup.text + lookup.sentence} item={lookup} story={story} close={() => show(undefined)} />
+        <Lookup key={lookup.text + lookup.index} page={{ ...nearbyLines(paragraphs, lookup.index), title: story.title, site: story.site }}
+          item={lookup} story={story} close={() => show(undefined)} />
       )}
       <footer className="reader-player">
         {error && (
@@ -471,40 +484,47 @@ function Page({ story, words }: { story: Story; words: Word[] }) {
 
 function Lookup({
   item,
+  page,
   story,
   close,
 }: {
-  item: { text: string; sentence: string; meaning?: string }
+  item: LookupItem
+  page: Passage
   story: Story
   close: () => void
 }) {
-  const { translationMode, speech } = useContext(ReadingPreferences)
+  const prefs = useContext(ReadingPreferences)
+  const { translationMode, speech } = prefs
+  const [scope, setScope] = useState<Evidence>()
+  const [preview, setPreview] = useState(false)
   const [meaning, set] = useState(item.meaning)
   const [message, notify] = useState('')
   const [busy, wait] = useState(false)
+  async function store(value?: string) {
+    await saveWord({ word: item.text, sentence: item.sentence.trim(), source_url: story.url,
+      source_title: story.title, source_site: story.site, explanation: value })
+    set(value)
+    notify('已收藏')
+  }
   async function run(save: boolean) {
     wait(true)
     try {
       if (save) {
-        await saveWord({
-          word: item.text,
-          sentence: item.sentence.trim(),
-          source_url: story.url,
-          source_title: story.title,
-          source_site: story.site,
-          explanation: meaning,
-        })
-        notify('已收藏')
+        await store(meaning)
       } else if (translationMode === 'browser') {
         set(await translateInBrowser(item.text, notify))
         notify('')
       } else {
+        const context = requestContext(prefs, page, 'click')
         const response = await chrome.runtime.sendMessage({
           type: 'EXPLAIN_TEXT',
-          payload: { text: item.text, sentence: item.sentence },
+          payload: { text: item.text, sentence: item.sentence, context },
         })
         if (!response.explanation) throw new Error(response.error || '解释失败')
+        setScope(context)
+        setPreview(false)
         set(response.explanation)
+        notify('')
       }
     } catch (e) {
       notify((e as Error).message)
@@ -518,15 +538,19 @@ function Lookup({
         ✕
       </button>
       <strong className="text-lg">{item.text}</strong>
-      <p className="my-2">{meaning || '暂无释义'}</p>
+      {scope && translationMode === 'direct' ?
+        <Explanation text={item.text} sentence={item.sentence} page={page} prefs={prefs}
+          scope={scope} initial={{ explanation: meaning ?? '', saved: message === '已收藏' || undefined }}
+          onPreview={setPreview} apply={store} /> :
+        <p className="my-2">{meaning || '暂无释义'}</p>}
       <div className="flex gap-2">
         <button className="chip" onClick={() => speakText(item.text, speech, notify)}>
           朗读
         </button>
-        <button disabled={busy} className="chip" onClick={() => void run(false)}>
+        {(!scope || translationMode === 'browser') && <button disabled={busy} className="chip" onClick={() => void run(false)}>
           {translationMode === 'browser' ? '翻译' : '模型解释 · 可能收费'}
-        </button>
-        <button disabled={busy} className="primary" onClick={() => void run(true)}>
+        </button>}
+        <button disabled={busy || preview} className="primary" onClick={() => void run(true)}>
           收藏
         </button>
       </div>

@@ -3,11 +3,11 @@ import { Icon } from '../../Icon'
 import { useContext, useState } from 'react'
 import { splitSummary } from '../../analysis'
 import { Labels } from './Organize'
-import { AnalysisPanel } from '../../AnalysisPanel'
+import { Explanation, ExplanationDetails } from '../../Explanation'
 import { ReadingPreferences } from '../readingPreferences'
 import type { Word } from '../../types'
 import { appendReturnHighlightUrl } from '../../utils/appendReturnHighlightUrl'
-import { deleteWord, focusAction, updateWord } from '../../utils/storage'
+import { deleteWord, focusAction, updateWord, updateExplanation } from '../../utils/storage'
 import { wordMeaning } from '../../utils/wordMeaning'
 import { MasterySelect } from './Mastery'
 import { SpeakButton } from './SpeakButton'
@@ -29,7 +29,8 @@ function Sentence({ text, term }: { text: string; term: string }) {
 }
 
 export function WordCard({ word, compact }: Props) {
-  const { translationMode } = useContext(ReadingPreferences)
+  const prefs = useContext(ReadingPreferences)
+  const { translationMode } = prefs
   const [expanded, setExpanded] = useState(false)
   const [showAll, setShowAll] = useState(false)
   const date = new Date(word.created_at)
@@ -173,9 +174,7 @@ export function WordCard({ word, compact }: Props) {
           <p className={`whitespace-pre-line ${long && !compact && !showAll ? 'line-clamp-3' : ''}`}>{summary.meaning}</p>
           {long && !compact && <button type="button" className="text-xs font-medium text-otter-accent"
             aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? '收起释义' : '展开完整释义'}</button>}
-          {summary.context && <p className="mt-1 text-otter-muted">
-            <strong className="mr-1 text-xs text-otter-accent">当前语境</strong>{summary.context}
-          </p>}
+          <ExplanationDetails summary={summary} />
         </div>
       ) : mode === 'view' && (
         <button type="button" className="mt-1 py-0.5 font-medium text-otter-accent hover:underline" onClick={openEdit}>
@@ -188,7 +187,9 @@ export function WordCard({ word, compact }: Props) {
           <SpeakButton text={sentence} sentence />
         </p>
       )}
-      {mode === 'view' && translationMode === 'direct' && <AnalysisPanel text={word.word} sentence={sentence} />}
+      {mode === 'view' && translationMode === 'direct' && <Explanation card prefs={prefs}
+        text={word.word} sentence={sentence} page={{ title: word.source_title, site: word.source_site }}
+        apply={async value => { await updateExplanation(word.id, value) }} />}
       {mode === 'view' && word.mastery !== 'mastered' && (word.priority || word.schedule) && (
         <p className="mt-2 text-xs text-otter-accent">
           {word.priority ? '填空错题 · 重点复习' : '复习到期时间 · ' + new Date(word.schedule!.due).toLocaleString('zh-CN', {

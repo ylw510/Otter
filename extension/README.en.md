@@ -25,3 +25,11 @@ Run `npm run lint`, `npm test` and `npm run build` here. Load the build and chec
 2. Drill one article’s cards. Filter by book and tag and export CSV, Markdown and Anki. Check dictation, self-assessment, weekly summaries and dark mode.
 3. Use a test model for stories, reading questions and missing usage. Cancel direct translation consent and verify no translation request leaves the browser.
 4. In a temporary profile, check old database migration, encrypted round trips, wrong passphrases and remote revision conflicts. Back up before replacing. See the [submission checklist](../docs/store.en.md).
+
+## 0.2.1 contextual lookup checks
+
+Use a test provider and two adjacent paragraphs containing “The AWS SDK library works.” and “The library feels bloated. Initially, it was implemented in C++.” Double-click bloated in the second paragraph.
+
+1. Smart should include the previous paragraph’s final sentence and the next sentence. Insert a hidden element and a form. Check that neither hidden text nor a source URL field reaches the provider. Switch to Lean and verify the absence of title, site and adjacent sentences.
+2. Change the title to verify cache isolation. Select a domain and retry to bypass the cache. Cancelling the additional context request should send nothing.
+3. Retry on a page, in the reader and from a saved card. Add a manual note and verify that cancellation preserves the original and confirmation updates only the model field.

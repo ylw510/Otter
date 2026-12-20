@@ -3,7 +3,10 @@ import type { Topic } from '../analysis'
 import type { SpeechSettings } from '../utils/speakText'
 
 export type TranslationMode = 'browser' | 'direct'
-export type ContentPreferences = { theme?: 'light' | 'dark'; bilingualKey?: string; translationMode: TranslationMode; hoverTranslateEnabled: boolean; speech: SpeechSettings }
+export type ContentPreferences = {
+  contextMode?: import('../explainContext').Strength
+  contextAccepted?: boolean
+  theme?: 'light' | 'dark'; bilingualKey?: string; translationMode: TranslationMode; hoverTranslateEnabled: boolean; speech: SpeechSettings }
 
 export type Mastery = 'new' | 'learning' | 'mastered'
 export type SetMasteryRequest = { id: string; mastery: Mastery }
@@ -46,18 +49,24 @@ export type Word = {
 }
 
 export type ExplainRequest = {
+  context?: import('../explainContext').Evidence
+  domain?: string
+  refresh?: boolean
+  more?: boolean
   topic?: Topic
   text: string
   sentence?: string
 }
 
 export type ExplainResponse = {
+  needsUpdate?: boolean
   cached?: boolean
   saved?: boolean
   explanation: string
 }
 
 export type SaveWordRequest = {
+  preserveExisting?: boolean
   explanation?: string
   word: string
   sentence?: string
@@ -77,10 +86,7 @@ export type RewriteStyle =
   | 'casual'
   | 'twitter_tech'
 
-export type UpdateWordRequest = {
-  id: string
-  translation: string
-}
+export type UpdateWordRequest = { id: string; translation: string } | { id: string; explanation: string }
 
 export type DeleteWordRequest = { id: string }
 

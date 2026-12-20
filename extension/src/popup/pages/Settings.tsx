@@ -3,6 +3,7 @@ import { SettingsMenu } from './SettingsMenu'
 import { titles, type SettingsPage } from '../settingsPages'
 import { Test } from './Test'
 import { useEffect, useState } from 'react'
+import { strengthOf } from '../../explainContext'
 import { loadAppConfig, saveAppConfig, type AppConfig } from '../../config/appConfig'
 import { providerDefaults, providers, validateDirect, type DirectConfig, type Provider } from '../../config/direct'
 import type { TranslationMode } from '../../types'
@@ -150,7 +151,8 @@ export function Settings({ initial, close, saved }: Props) {
     try {
       if (page === 'translation' && mode === 'direct') validateDirect(direct)
       const cacheSettings = mode === 'direct' ? cache : (await loadAppConfig()).cache
-      const next = { ...config, cache: cacheSettings }
+      const next = { ...config, cache: cacheSettings,
+        contextAccepted: page === 'translation' ? mode === 'direct' : config.contextAccepted }
       await saveAppConfig(next)
       setConfig(next)
       setBaseline(next)
@@ -214,10 +216,27 @@ export function Settings({ initial, close, saved }: Props) {
                   onClick={() => setVisible(!visible)}><Icon name="eye" size={17} /></button>
               </div>
               <p className="mt-1 text-xs leading-relaxed text-otter-muted">
-                密钥在本机未加密保存。查词、改写、双语阅读和造句批改会将相应文本发送给服务商，可能收费。请仅使用可信服务。
+                密钥在本机未加密保存。查词会按下方范围发送上下文，其他 AI 功能会发送相应文本，可能收费。请仅使用可信服务。
               </p>
             </div>
             <ModelSelect key={connectionVersion} config={direct} onChange={model => editDirect({ model })} />
+            <div className="rounded-xl bg-otter-canvas p-3">
+              <label className="font-semibold">上下文强度
+                <select className="field mt-1" value={config.contextMode ?? 'smart'}
+                  onChange={e => change({ contextMode: strengthOf(e.target.value) })}>
+                  <option value="lean">精简 · 仅选词和原句</option>
+                  <option value="smart">智能 · 前后各一句（默认）</option>
+                  <option value="deep">深度 · 段落摘录</option>
+                </select>
+              </label>
+              <p className="mt-2 text-xs leading-relaxed text-otter-muted">
+                {config.contextMode === 'lean' ? '仅发送选词和原句。' :
+                  '保存后允许将标题、站点、选词和原句，以及' +
+                  (config.contextMode === 'deep' ? '当前段和前后段摘录' : '前后各一句') +
+                  '发送给模型。也适用于已开启的悬浮翻译。'}
+                更多上下文可能增加费用。请留意私密内容。
+              </p>
+            </div>
             {direct.provider === 'deepseek' && (
               saveState === 'edited' || !direct.apiKey.trim()
                 ? <p className="text-xs text-otter-muted">保存设置后可查询此密钥的 API 余额。</p>
@@ -299,7 +318,7 @@ export function Settings({ initial, close, saved }: Props) {
             </label>
           )}
           <Toggle label="悬浮翻译"
-            description={mode === 'browser' ? '悬浮查看未高亮单词的译文' : '自动发送未高亮的单词和原句，可能收费'}
+            description={mode === 'browser' ? '悬浮查看未高亮单词的译文' : '按上下文强度自动发送未高亮的单词和语境，可能收费'}
             checked={hoverTranslateEnabled} onChange={value => change({ hoverTranslateEnabled: value })} />
         </>}
         {page === 'cache' && mode === 'browser' && <div className="panel space-y-3">

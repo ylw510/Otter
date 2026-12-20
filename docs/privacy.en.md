@@ -9,7 +9,15 @@
 - Clicking 刷新列表 (Refresh list) sends the key currently entered to the selected provider to request model IDs. It sends no page content and does not save your settings.
 - For DeepSeek, clicking 查询 API 余额 (Check API balance) sends the saved key to the official DeepSeek balance endpoint. This check sends no page content. Results appear only in Settings and are never stored or backed up.
 - API keys are stored unencrypted in local extension settings. Access is restricted to trusted extension contexts. Switching modes retains the key. To remove it, clear the key field, choose browser mode and save.
-- Selecting a topic under AI 深度解析 sends the term and sentence to your configured provider on a cache miss. Topic responses share the explanation cache limits and stay separate from saved meanings.
+- Selecting a topic under AI 深度解析 sends the term and the active explanation context to your configured provider on a cache miss. Topic responses share the explanation cache limits and stay separate from saved meanings.
+
+## Direct lookup scope
+
+Lean uses the selection and its sentence. Smart (default) also sends title (up to 180 characters), site name (100) and adjacent sentences (360 each). Deep uses title and site plus up to 800 characters on each side within the paragraph and 480 from each adjacent paragraph. A domain hint can be derived locally from this input or chosen manually. Lookups omit the source URL field. Page titles and text can themselves contain sensitive information.
+
+After upgrading, manual lookups ask for one-time permission until you save the scope. Cancelling still sends the selection and sentence. Saving direct model settings also applies the chosen scope to enabled hover lookups. Unconfirmed hover and private web page lookups use Lean. Cancelling the separate 更多上下文 prompt sends no request. Provider charges and retention policies apply.
+
+Neighboring excerpts are never stored as separate card or cache fields. Generated context, translations and secondary senses can quote them. A successful retry refreshes its cache entry. The preview requires confirmation to update the card. Automatic saving can fill an empty AI field and preserves existing explanations. Manual edits remain separate.
 
 ## Bilingual reading, writing and drills
 
@@ -35,7 +43,7 @@ FSRS scheduling, cloze grading and statistics run locally without model requests
 
 Opening Reading or clicking Reanalyze requests text from the active page in a regular window for local analysis in the popup or side panel. This is independent of automatic highlighting. The extension makes no model call for the report and discards preview text and results unless you save the article or open the immersive reader. Saving a suggested term adds that term, its sentence and source to the local database and future backups. The grouping preference stays in local settings.
 
-Recognition, built-in glosses and Save phrase use local data. In direct mode, Explain phrase follows the explanation cache, transmission and automatic saving rules. It may send the canonical expression and sentence to your selected provider.
+Recognition, built-in glosses and Save phrase use local data. In direct mode, Explain phrase follows the explanation cache, transmission and automatic saving rules. It may send the canonical expression and selected context to your selected provider.
 
 ## Storage and downloads
 

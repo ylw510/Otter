@@ -1,27 +1,49 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Icon } from '../../Icon'
 import { levels, levelNames } from '../../learning'
 import { learningStats } from '../../statistics'
 import type { Activity, Word } from '../../types'
-import { getActivity, getWords } from '../../utils/storage'
+import { useActivity } from '../useStudy'
 
-const colors = ['bg-amber-400', 'bg-sky-500', 'bg-emerald-500']
+const colors = ['bg-amber-400', 'bg-blue-400', 'bg-emerald-500']
 
-function Metric({ label, count, total }: { label: string; count: number; total: number }) {
-  return <div className="rounded-xl bg-otter-canvas px-3 py-2">
-    <div className="text-xs text-otter-muted">{label}</div>
-    <div className="flex flex-wrap items-baseline gap-x-2">
-      <strong className="text-xl">{total ? Math.round(count * 100 / total) + '%' : '—'}</strong>
-      <span className="text-[11px] text-otter-subtle">{total ? `${count}/${total}` : '暂无记录'}</span>
+function percent(count: number, total: number) {
+  return total ? Math.round(count * 100 / total) + '%' : '—'
+}
+
+function Metric({ label, count, total, review }: { label: string; count: number; total: number; review?: boolean }) {
+  return <div className={`rounded-xl p-3 ${review ? 'bg-otter-tint' : 'bg-teal-50'}`}>
+    <div className={`flex items-center gap-1 text-xs ${review ? 'text-indigo-900' : 'text-teal-900'}`}>
+      <Icon name={review ? 'review' : 'edit'} size={14} />{label}
     </div>
+    <strong className="my-1 block text-2xl">{percent(count, total)}</strong>
+    <span className="text-[11px] text-otter-muted">
+      {total ? `${review ? '记得' : '答对'} ${count} / ${total} ${review ? '次' : '题'}` : '暂无记录'}
+    </span>
   </div>
 }
 
-function Trend({ trend }: { trend: Activity[] }) {
-  const [selected, setSelected] = useState(trend.length - 1)
+function Trend({ trend, calendar }: { trend: Activity[]; calendar: boolean }) {
+  const [selection, setSelected] = useState<number>()
+  const selected = selection ?? trend.length - 1
   const peak = Math.max(1, ...trend.map(d => d.ratings + d.attempts))
   const current = trend[selected]
   const detail = (d: Activity) => `${d.day.slice(5).replace('-', '/')} · 复习 ${d.ratings} 次 · 填空 ${d.attempts} 题`
+  if (calendar) {
+    return <>
+      <div className="flex justify-between" role="group" aria-label="学习日历">
+        {trend.map((d, i) => <button type="button" key={d.day} title={detail(d)} aria-label={detail(d)}
+          aria-pressed={i === selected} onClick={() => setSelected(i)}
+          className="flex flex-col items-center gap-1 rounded-lg text-[11px] text-otter-muted hover:bg-otter-canvas aria-pressed:font-semibold aria-pressed:text-otter-accent">
+          <span className={`grid size-7 place-items-center rounded-full ${d.attempts || d.ratings ? 'bg-otter-accent text-white' : 'bg-otter-canvas'}`}>
+            {d.attempts || d.ratings ? <Icon name="check" size={15} /> : '–'}
+          </span>
+          {i === 6 ? '今天' : d.day.slice(-2)}
+        </button>)}
+      </div>
+      {selection !== undefined && <p role="status" className="mt-2 text-center text-xs text-otter-muted">{detail(current)}</p>}
+    </>
+  }
   return <>
     <div className="mt-3 flex h-20 items-end gap-px border-b border-otter-border" role="group" aria-label="每日学习次数">
       {trend.map((d, i) => (
@@ -45,50 +67,35 @@ function Trend({ trend }: { trend: Activity[] }) {
   </>
 }
 
-type Data = { words: Word[]; activity: Activity[]; now: Date }
-
-export function Statistics() {
-  const [data, setData] = useState<Data>()
-  const [error, setError] = useState('')
+export function Statistics({ words, day }: { words: Word[]; day: string }) {
+  const { activity, error } = useActivity(words, day)
   const [period, setPeriod] = useState<7 | 30>(7)
-  useEffect(() => {
-    let version = 0
-    async function load() {
-      const current = ++version
-      try {
-        const [words, activity] = await Promise.all([getWords(), getActivity()])
-        if (current === version) {
-          setData({ words, activity, now: new Date() })
-          setError('')
-        }
-      } catch (e) {
-        if (current === version) setError(e instanceof Error ? e.message : '统计读取失败')
-      }
-    }
-    const update = (message: { type: string }) => { if (message.type === 'WORDS_CHANGED') void load() }
-    void load()
-    const timer = setInterval(load, 60_000)
-    chrome.runtime.onMessage.addListener(update)
-    return () => {
-      version++
-      clearInterval(timer)
-      chrome.runtime.onMessage.removeListener(update)
-    }
-  }, [])
-
+  const [all, setAll] = useState(false)
   if (error) return <p className="p-4 text-otter-danger" role="alert">{error}</p>
-  if (!data) return <p className="p-4" role="status">正在读取学习记录…</p>
-  const stats = learningStats(data.words, data.activity, period, data.now)
+  if (!activity) return <p className="p-4" role="status">正在读取学习记录…</p>
+  const stats = learningStats(words, activity, period, new Date(day + 'T12:00:00'))
+  const { today, calendar } = stats
   return (
-    <section className="max-h-[524px] space-y-3 overflow-y-auto p-4 [scrollbar-width:thin]">
-      <div className="flex items-center justify-between">
+    <section className="px-4 pb-4">
+      <div className="page-title">
         <h2 className="text-lg font-bold">学习统计</h2>
-        <div className="flex items-center gap-1 text-xs font-semibold text-otter-accent">
+        <div className="flex items-center gap-1 rounded-lg bg-orange-50 px-2 py-1 text-xs font-medium text-orange-800">
           <Icon name="streak" size={16} />连续学习 {stats.streak} 天
         </div>
       </div>
-      <div className="panel space-y-2 py-3">
-        <h3 className="font-semibold">词库概览 <span className="ml-1 text-otter-accent">{stats.total} 张</span></h3>
+      <div className="mb-2 flex items-center justify-between">
+        <h3 className="text-sm font-bold">今日表现</h3>
+        <time dateTime={day} className="text-xs text-otter-muted">{Number(day.slice(5, 7))} 月 {Number(day.slice(8))} 日</time>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Metric label="自评记得率" count={today.remembered} total={today.ratings} review />
+        <Metric label="填空正确率" count={today.correct} total={today.attempts} />
+      </div>
+      <div className="space-y-2.5 border-b border-otter-border py-4">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-bold">掌握程度</h3>
+          <span className="text-xs text-otter-muted">共 {stats.total} 张词卡</span>
+        </div>
         <div className="flex h-2 gap-px overflow-hidden rounded-full bg-otter-canvas">
           {stats.counts.map((n, i) => n ? <span key={i} className={colors[i]} style={{ flex: n }} /> : null)}
         </div>
@@ -98,31 +105,35 @@ export function Statistics() {
           </span>)}
         </div>
       </div>
-      <div className="panel py-3">
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="font-semibold">学习趋势</h3>
-          <div className="flex gap-1">
+      <div className="border-b border-otter-border py-4">
+        <div className="mb-2 flex items-center justify-between">
+          <h3 className="text-sm font-bold">学习记录</h3>
+          <div className="flex rounded-lg bg-otter-canvas p-0.5">
             {([7, 30] as const).map(n => <button type="button" key={n} aria-pressed={period === n}
-              className="rounded-lg px-2 py-1 text-xs text-otter-muted aria-pressed:bg-otter-tint aria-pressed:font-semibold aria-pressed:text-otter-accent"
-              onClick={() => setPeriod(n)}>近 {n} 天</button>)}
+              className="rounded-lg px-2 py-1 text-xs text-otter-muted aria-pressed:bg-white aria-pressed:shadow-sm aria-pressed:font-semibold aria-pressed:text-otter-accent"
+              onClick={() => setPeriod(n)}>{n} 天</button>)}
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <Metric label="自评记得率" count={stats.remembered} total={stats.ratings} />
-          <Metric label="填空正确率" count={stats.correct} total={stats.attempts} />
-        </div>
-        <div className="mt-3 flex gap-4 text-xs text-otter-muted">
-          <span className="flex items-center gap-1"><i className="size-2 rounded-sm bg-otter-accent" />复习 {stats.ratings} 次</span>
-          <span className="flex items-center gap-1"><i className="size-2 rounded-sm bg-teal-500" />填空 {stats.attempts} 题</span>
-        </div>
-        <Trend key={period} trend={stats.trend} />
+        {(!calendar || (!today.ratings && !today.attempts && !!(stats.ratings || stats.attempts))) && (
+          <div className="mb-3 flex justify-between text-xs text-otter-muted">
+            <span className="flex items-center gap-1"><i className="size-2 rounded-sm bg-otter-accent" />
+              复习 {stats.ratings} 次 · 记得 {percent(stats.remembered, stats.ratings)}</span>
+            <span className="flex items-center gap-1"><i className="size-2 rounded-sm bg-teal-500" />
+              填空 {stats.attempts} 题 · 答对 {percent(stats.correct, stats.attempts)}</span>
+          </div>
+        )}
+        <Trend key={period} trend={stats.trend} calendar={calendar} />
       </div>
-      <div className="panel py-3">
-        <h3 className="mb-1 font-semibold">高频遇见 · 尚未掌握</h3>
+      <div className="py-3">
+        <div className="mb-1 flex items-center justify-between">
+          <h3 className="text-sm font-bold">高频未掌握词汇</h3>
+          {stats.frequent.length > 5 && <button type="button" className="text-xs text-otter-accent"
+            aria-expanded={all} onClick={() => setAll(!all)}>{all ? '收起' : '查看全部'}</button>}
+        </div>
         {stats.frequent.length ? <ol className="divide-y divide-otter-border">
-          {stats.frequent.map(w => <li key={w.id} className="flex items-center justify-between gap-3 py-2">
+          {(all ? stats.frequent : stats.frequent.slice(0, 5)).map(w => <li key={w.id} className="flex items-center justify-between gap-3 py-2">
             <strong className="truncate" title={w.word}>{w.word}</strong>
-            <span className="shrink-0 text-xs text-otter-muted">{w.encounters} 次</span>
+            <span className="shrink-0 text-xs text-otter-muted">遇见 {w.encounters} 次</span>
           </li>)}
         </ol> : <p className="py-2 text-xs text-otter-muted">在网页上遇到高亮词汇后，这里会显示累计次数。</p>}
       </div>

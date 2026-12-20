@@ -77,42 +77,44 @@ function Overview({ report }: { report: Report }) {
     else setFailed(true)
   }
   return <>
-    <section className="panel space-y-3">
+    <section className="space-y-3 rounded-2xl bg-otter-tint p-3.5">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate text-xs text-otter-muted">{source.source_site}</p>
+          <p className="truncate text-[11px] text-otter-accent">{source.source_site}</p>
           <h3 className="line-clamp-2 text-base font-semibold leading-snug">{source.source_title || '当前网页'}</h3>
         </div>
-        <div className="shrink-0 rounded-xl bg-otter-tint px-3 py-1.5 text-center text-otter-accent">
-          <strong className="block text-xl">{level ?? '—'}</strong>
-          <span className="text-[11px]">预估难度</span>
+        <div className="shrink-0 rounded-xl bg-white px-3 py-2 text-center text-otter-accent">
+          <strong aria-label={'预估难度 ' + (level ?? '未知')} className="block text-xl">{level ?? '—'}</strong>
         </div>
       </div>
-      <dl className="grid grid-cols-4 gap-1 rounded-xl bg-otter-canvas py-2 text-center text-xs text-otter-muted">
-        {([['英文词数', total], ['预计分钟', minutes], ['已收藏', saved], ['未掌握', active]] as const)
+      <dl className="grid grid-cols-4 gap-1 py-0.5 text-center text-xs text-otter-muted">
+        {([['英文词数', total], ['预计用时', minutes + ' 分钟'], ['已收藏', saved], ['未掌握', active]] as const)
           .map(([label, value]) => <div key={label} className="flex flex-col-reverse">
-            <dt>{label}</dt><dd className="text-base font-bold text-otter-ink">{value.toLocaleString()}</dd>
+            <dt>{label === '未掌握' && (report.focus.length || report.advanced.length) ?
+              <button type="button" title="查看重点词汇" className="text-otter-accent hover:underline"
+                onClick={() => document.getElementById('reading-terms')?.scrollIntoView({ block: 'start' })}>{label}</button>
+              : label}</dt>
+            <dd className="text-[15px] font-bold text-otter-ink">{value.toLocaleString()}</dd>
           </div>)}
       </dl>
       {source.truncated && <p className="text-xs text-amber-800">文章较长，仅分析了前段内容。</p>}
-      <div className="flex gap-2">
-        {(report.focus.length > 0 || report.advanced.length > 0) && (
-          <button type="button" className="flex-1 rounded-lg bg-otter-tint font-semibold text-otter-accent hover:bg-indigo-100"
-            onClick={() => document.getElementById('reading-terms')?.scrollIntoView({ block: 'start' })}>查看重点词汇</button>
-        )}
-        <button type="button" className="primary flex-1" onClick={start}>开始阅读</button>
-      </div>
+      <button type="button" className="primary flex w-full items-center justify-center gap-1" onClick={start}>
+        开始阅读<span className="rotate-180"><Icon name="back" size={16} /></span>
+      </button>
       {failed && <p role="alert" className="text-xs text-otter-danger">网页已变化，请重新分析。</p>}
     </section>
-    <section className="panel space-y-2 py-3">
-      <div className="flex items-center justify-between">
-        <h3 className="font-semibold">CEFR 词汇分布</h3>
-        <span className="text-xs text-otter-muted">词表覆盖 {Math.round(known / total * 100)}%</span>
-      </div>
+    <details className="group border-b border-otter-border pb-2.5 text-xs">
+      <summary className="flex cursor-pointer items-center justify-between pt-2.5 text-otter-muted">
+        预估难度 · 词表覆盖 {Math.round(known / total * 100)}%
+        <span className="flex items-center gap-1 text-otter-accent">词汇分布
+          <span className="group-open:rotate-180"><Icon name="chevron" size={14} /></span>
+        </span>
+      </summary>
+      <h3 className="my-2 font-semibold">CEFR 词汇分布</h3>
       <div className="flex h-2 gap-px overflow-hidden rounded-full bg-otter-canvas">
         {counts.map((n, i) => n > 0 && <span key={i} className={colors[i]} style={{ flex: n }} />)}
       </div>
-      <div className="grid grid-cols-3 gap-x-3 gap-y-1 text-xs text-otter-muted">
+      <div className="my-2 grid grid-cols-3 gap-x-3 gap-y-1 text-xs text-otter-muted">
         {bands.map((band, i) => <span key={band} className="flex items-center gap-1">
           <i className={`size-2 rounded-sm ${colors[i]}`} />{band}<strong className="ml-auto">{counts[i]}</strong>
         </span>)}
@@ -120,7 +122,7 @@ function Overview({ report }: { report: Report }) {
       <p className="text-xs leading-relaxed text-otter-muted">{level
         ? '结合词汇级别、词频和句长估算，仅供参考。'
         : total < 30 ? '英文不足 30 词，暂不估级。' : '词表覆盖不足一半，暂不估级。'}</p>
-    </section>
+    </details>
   </>
 }
 
@@ -143,8 +145,8 @@ export function Reading() {
       ? { ...current, saved: current.saved + 1, active: current.active + 1 } : current)
   }
   return (
-    <section className="max-h-[524px] space-y-3 overflow-y-auto p-4 [overflow-wrap:anywhere] [scrollbar-width:thin]">
-      <div className="flex items-center justify-between">
+    <section className="px-4 pb-4 [overflow-wrap:anywhere]">
+      <div className="page-title">
         <h2 className="text-lg font-bold">阅读分析</h2>
         <button type="button" className="flex items-center gap-1 text-xs text-otter-accent" disabled={!error && !report}
           onClick={() => { setReport(undefined); setError(''); setRevision(n => n + 1) }}>
@@ -154,17 +156,29 @@ export function Reading() {
       {error ? <p className="panel text-otter-muted" role="alert">{error}</p> : !report
         ? <p role="status" className="text-otter-muted">正在本机分析正文…</p> : <>
           <Overview report={report} />
-          <div id="reading-terms" className="scroll-mt-3 space-y-3">
-            {([['重点词汇 · 尚未掌握', report.focus], ['建议预习', report.advanced]] as const).map(([name, terms]) => (
-              terms.length > 0 && <section key={name} className="panel py-3">
-                <h3 className="mb-1 font-semibold">{name}</h3>
-                <ul className="divide-y divide-otter-border">
-                  {terms.map(term => <Term key={term.word} term={term} source={report.source} onSaved={onSaved} />)}
-                </ul>
-              </section>
-            ))}
-          </div>
-          <p className="text-xs leading-relaxed text-otter-muted">按每分钟 180 词估算。已收藏和未掌握按匹配词条去重，未掌握仅统计已收藏词条。分析只在本机进行。</p>
+          <div id="reading-terms" />
+          {report.focus.length > 0 && <section className="border-b border-otter-border pt-3">
+            <div className="mb-1 flex items-center justify-between">
+              <h3 className="text-sm font-bold">重点词汇</h3>
+              <span className="text-xs text-otter-muted">{report.focus.length} 个未掌握</span>
+            </div>
+            <ul className="divide-y divide-otter-border">
+              {report.focus.map(term => <Term key={term.word} term={term} source={report.source} onSaved={onSaved} />)}
+            </ul>
+          </section>}
+          {report.advanced.length > 0 && <details className="group/preview">
+            <summary className="flex cursor-pointer items-center justify-between py-2.5">
+              <strong>建议预习</strong>
+              <span className="flex items-center gap-1 text-xs text-otter-accent">
+                查看 {report.advanced.length} 个词
+                <span className="group-open/preview:rotate-180"><Icon name="chevron" size={14} /></span>
+              </span>
+            </summary>
+            <ul className="divide-y divide-otter-border">
+              {report.advanced.map(term => <Term key={term.word} term={term} source={report.source} onSaved={onSaved} />)}
+            </ul>
+          </details>}
+          <p className="mt-3 text-xs leading-relaxed text-otter-muted">按每分钟 180 词估算。已收藏和未掌握按匹配词条去重，未掌握仅统计已收藏词条。分析只在本机进行。</p>
         </>}
     </section>
   )

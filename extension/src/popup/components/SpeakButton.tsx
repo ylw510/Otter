@@ -20,7 +20,7 @@ export function SpeakButton({ text, sentence = false, showLabel = false }: { tex
         {showLabel && label}
       </button>
       {error && (
-        <button type="button" aria-label="关闭朗读错误" className="fixed inset-x-4 bottom-3 z-10 rounded-lg bg-otter-ink p-3 text-xs text-white"
+        <button type="button" aria-label="关闭朗读错误" className="fixed inset-x-4 bottom-16 z-10 rounded-lg bg-otter-ink p-3 text-xs text-white"
           onClick={() => setError('')}><span role="alert">{error}</span> ×</button>
       )}
     </span>

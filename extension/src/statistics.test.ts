@@ -36,3 +36,25 @@ it('uses consecutive calendar dates across daylight saving transitions', () => {
     expect(trend[5].day).toBe(date.getMonth() === 2 ? '2026-03-08' : '2026-10-31')
   }
 })
+
+it('keeps today separate from period totals and only uses the calendar for sparse weeks', () => {
+  const empty = learningStats([], [], 7, today)
+  expect(empty.calendar).toBe(true)
+  const yesterday = learningStats([], [activity[0]], 7, today)
+  expect(yesterday.calendar).toBe(true)
+  expect(yesterday.ratings).toBe(2)
+  expect(yesterday.today).toMatchObject({ ratings: 0, attempts: 0, day: '2027-01-01' })
+  const active = learningStats([], activity, 7, today)
+  expect(active.calendar).toBe(false)
+  const month = learningStats([], [activity[0]], 30, today)
+  expect(month.calendar).toBe(false)
+  expect(month.today).toEqual(yesterday.today)
+})
+
+it('keeps all ranked terms available beyond the five shown initially', () => {
+  const words: Word[] = Array.from({ length: 7 }, (_, n) => ({
+    word: 'term' + n, id: String(n), encounters: n + 1, mastery: 'new', created_at: n,
+  }))
+  const { frequent } = learningStats(words, [], 7, today)
+  expect(frequent.map(w => w.encounters)).toEqual([7, 6, 5, 4, 3, 2, 1])
+})

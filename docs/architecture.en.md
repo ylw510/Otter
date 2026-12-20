@@ -3,9 +3,14 @@
 [中文版](architecture.md)
 
 - Content scripts provide selection, hover and rewrite controls. The browser Translator API runs in the document so that a click can activate the first language pack download.
-- The popup displays vocabulary, exercises, statistics, preferences and diagnostics. Backup management opens in an extension tab so that a file picker does not dismiss the UI.
+- The [popup](../extension/src/popup/App.tsx) has four tabs for vocabulary, reading, practice and statistics. The gear opens grouped preferences and diagnostics. Backup management opens in an extension tab so a file picker cannot dismiss it.
 - The Manifest V3 service worker checks message origins, routes model and database requests, monitors downloads and manages alarms. Content scripts receive the translation mode, hover preference and speech settings. Only the extension review UI can submit self-ratings.
 - An on-demand offscreen document owns download Blob URLs and a dedicated worker. That worker runs the bundled SQLite WASM engine using the OPFS `opfs-sahpool` VFS and serializes SQL on one connection.
+
+## Popup state
+
+[useStudy](../extension/src/popup/useStudy.ts) keeps the header, vocabulary list and practice hub on the same review queue. It refreshes the cards on `WORDS_CHANGED` and recomputes due work on focus, at the next due time and at local midnight. The hub uses the same cloze rules as the exercise. An active exercise keeps a snapshot so saving an answer leaves feedback visible. The statistics tab and practice hub load activity on demand. Saving preferences updates the study limit and voice for the current popup.
+
 
 ## Highlights and local cards
 

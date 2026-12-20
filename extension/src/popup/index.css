@@ -2,13 +2,13 @@
 @import "../analysis.css";
 
 @theme {
-  --font-sans: system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-sans: Arial, system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --color-otter-canvas: #f6f7fc;
-  --color-otter-border: #e2e5ef;
-  --color-otter-ink: #1c213b;
+  --color-otter-border: #e8eaf3;
+  --color-otter-ink: #191f38;
   --color-otter-muted: #535d77;
   --color-otter-subtle: #667089;
-  --color-otter-accent: #5045c8;
+  --color-otter-accent: #5344d5;
   --color-otter-accent-hover: #4035ae;
   --color-otter-tint: #eeedff;
   --color-otter-danger: #b42343;
@@ -58,3 +58,40 @@ button:disabled {
 body:has(.backup) { width: 100%; }
 .backup .panel { padding: clamp(16px, 4vw, 24px); }
 .backup input { accent-color: var(--color-otter-accent); }
+
+@layer components {
+  .popup {
+    @apply flex h-[580px] flex-col bg-white;
+  }
+  .topbar {
+    @apply flex h-[53px] shrink-0 items-center border-b border-otter-border bg-white px-3.5;
+  }
+  .popup-body {
+    @apply min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin];
+  }
+  .page-title {
+    @apply flex h-[50px] items-center justify-between;
+  }
+  .page-title h2 {
+    @apply text-lg font-bold;
+  }
+  .tabbar {
+    @apply flex h-[57px] shrink-0 border-t border-otter-border bg-white px-1;
+  }
+  .tabbar button {
+    @apply relative flex flex-1 flex-col items-center justify-center gap-1 text-xs text-otter-muted hover:bg-otter-canvas;
+  }
+  .tabbar button[aria-current] {
+    @apply font-semibold text-otter-accent;
+  }
+  .tabbar button[aria-current]::before {
+    content: '';
+    @apply absolute top-0 h-[3px] w-9 rounded-b bg-otter-accent;
+  }
+  .menu-row {
+    @apply flex min-h-14 w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-otter-canvas focus-visible:outline-offset-[-2px];
+  }
+  .menu-icon {
+    @apply grid size-8 shrink-0 place-items-center rounded-[10px] bg-otter-tint text-otter-accent;
+  }
+}

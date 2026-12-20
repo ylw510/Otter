@@ -31,9 +31,9 @@ Recognition, built-in glosses and Save phrase use local data. In direct mode, Ex
 
 ## Storage and downloads
 
-By default, clicking Explain in a regular window saves the selection, sentence, explanation, page title and source URL to the local vocabulary database on success, including cache hits. Hover previews skip automatic saving. Turn off 解释后自动收藏 under 设置 → 模型直连 to opt out. Clearing the cache leaves saved vocabulary intact.
+By default, clicking Explain in a regular window saves the selection, sentence, explanation, page title and source URL to the local vocabulary database on success, including cache hits. Hover previews skip automatic saving. Turn off 解释后自动收藏 under 设置 → 收藏与缓存 to opt out. Clearing the cache leaves saved vocabulary intact.
 
-By default, local extension storage caches up to 200 model explanations for reuse within seven days. Under 设置 → 模型直连 → 解释缓存, you can adjust the lifetime (1–365 days) and capacity (1–2,000 entries). Entries have hashed identifiers, but the explanations may quote source text. Private tabs bypass this cache. Clear it in 设置 → 模型直连. Backups exclude the cache and include explanations saved on vocabulary cards. Phonetic lookups use the bundled dictionary offline.
+By default, local extension storage caches up to 200 model explanations for reuse within seven days. Under 设置 → 收藏与缓存 → 解释缓存, you can adjust the lifetime (1–365 days) and capacity (1–2,000 entries). Entries have hashed identifiers, but the explanations may quote source text. Private tabs bypass this cache. Clear it in 设置 → 收藏与缓存. Backups exclude the cache and include explanations saved on vocabulary cards. Phonetic lookups use the bundled dictionary offline.
 
 The vocabulary database lives in the current browser profile's OPFS. An offscreen document and a dedicated worker manage SQLite. The extension requests `unlimitedStorage` to prevent storage eviction. Removing the extension or profile can still remove its data.
 

@@ -19,23 +19,24 @@ Otter requires Chrome 116+. On-device English-to-Chinese translation uses the [T
 
 ## From reading to review
 
-Try the sentence from the screenshot. Select **drift apart**, click 翻译 (Translate), then 保存 (Save). For a single word, you can also hover over it. Toggle 悬浮翻译 (Hover translation) in 设置 (Settings).
+Try the sentence from the screenshot. Select **drift apart**, click 翻译 (Translate), then 保存 (Save). For a single word, you can also hover over it. Toggle 悬浮翻译 (Hover translation) under 设置 → 网页阅读 (Settings → Web reading).
 
 > Otters are less likely to **drift apart** when they hold paws.
 
 Use the speaker on the selection menu to hear the selection, 原句 to hear the full sentence, or 复制 to copy the selection. Under 设置 → 英文朗读, preview US or UK English and adjust the speed (0.5–2×), then click 保存设置. Automatic reading is off by default. Cards and daily reviews use the same voice preferences. Offline IPA remains American.
 
-Click the Otter toolbar icon to open 我的词汇 (My vocabulary).
+Open Otter from the toolbar. The bottom bar has four tabs labeled 词库 (Vocabulary), 阅读 (Reading), 练习 (Practice) and 统计 (Statistics). The gear at the top right opens Settings. Find extension details under 高级与诊断 (Advanced and diagnostics).
 
-- **Browse faster.** Use the list button beside search to switch to a compact list showing each term, a one-line meaning and its encounter count. Click the term to expand or collapse its card, or use the speaker directly. Otter remembers your view.
+- **Browse vocabulary.** The menu next to 我的词库 switches between 紧凑列表 (compact list), 完整卡片 (full cards) and 语境分组 (group by term). Otter remembers the last view. In the compact list, click a term to expand the card or use the speaker directly. The button beside Search reverses the date order.
 - **Add your own meaning.** In browser mode, translate first and then click Save to include the result with the sentence and source. You can also save directly, then click ＋ 添加释义 or the pencil to add or edit your own note.
 - **Find the sentence.** Search for `paws` to bring back the phrase. Search also matches words, meanings and sources. Click the speaker to hear the pronunciation. Cards show offline American IPA from the bundled [CMUdict](https://github.com/cmusphinx/cmudict), including for existing entries. Speech remains available for words outside the dictionary.
 - **Return to the article.** Click the source link at the bottom of a card. Otter opens the page and tries to locate and highlight the phrase.
 - **Delete a card.** Click the trash icon at the top right of the card, then click 确认删除. Cards for the same word in other sentences or on other pages stay in your vocabulary.
 
 <p align="center">
-  <img src="docs/screenshots/vocabulary.png" width="390" alt="Vocabulary cards for paws and otter with levels, original sentences, encounter counts and sources">
-  <img src="docs/screenshots/settings.png" width="390" alt="Settings with on-device translation, English speech and the FSRS daily plan">
+  <img src="docs/screenshots/vocabulary.png" width="31%" alt="Compact vocabulary with a view menu, search and mastery filters">
+  <img src="docs/screenshots/study.png" width="31%" alt="Daily review and cloze progress">
+  <img src="docs/screenshots/settings.png" width="31%" alt="Grouped settings for reading, study, translation, storage and diagnostics">
 </p>
 
 ### Recognize and save expressions
@@ -53,13 +54,13 @@ Try selecting only **took** in the sentence below.
 ### Contexts and reading analysis
 
 <p align="center">
-  <img src="docs/screenshots/contexts.png" width="390" alt="Three uses of run grouped under one heading with separate mastery levels">
-  <img src="docs/screenshots/reading-level.png" width="390" alt="Reading analysis with a sample CEFR estimate, word counts and key vocabulary">
+  <img src="docs/screenshots/contexts.png" width="320" alt="Three uses of run grouped under one heading with separate mastery levels">
+  <img src="docs/screenshots/reading-level.png" width="320" alt="Reading analysis with a sample CEFR estimate, word counts and key vocabulary">
 </p>
 
-**Compare uses of a word.** Click the layers icon beside Search to group cards by term. Expand a group to compare sentences and sources, edit meanings, change levels or delete individual cards. Search and filters apply before grouping. Each group shows the highest encounter count among matching cards. Every card retains its own review schedule. Click the layers icon again to return to the previous view.
+**Compare uses of a word.** Choose 语境分组 from the vocabulary view menu. Expand a group to compare sentences and sources, edit meanings, change levels or delete individual cards. Search and filters apply before grouping. Each group shows the highest encounter count among matching cards. Every card retains its own review schedule. Choose 紧凑列表 or 完整卡片 to return to individual cards.
 
-**Preview an article.** Open 阅读 (Reading) on an English web page in a regular window. The panel shows the English word count, estimated time at 180 words per minute, distinct saved terms matched and how many of those are still active. Click 查看重点词汇 to jump to key vocabulary. Expand a term to see it in context or save a suggested word with its sentence. 开始阅读 takes you to the start of the article. Use 重新分析 after a dynamic page finishes loading.
+**Preview an article.** Open 阅读 (Reading) on an English web page in a regular window. The panel shows the English word count, estimated time at 180 words per minute, distinct saved terms matched and how many of those are still active. Expand 词汇分布 for the CEFR breakdown or 建议预习 for suggested terms. Expand a term to see it in context or save a suggested word with its sentence. 开始阅读 takes you to the start of the article. Use 重新分析 after a dynamic page finishes loading.
 
 **Interpreting the estimate.** The A1–C2 estimate uses offline vocabulary bands, word frequency and sentence length. The distribution counts occurrences of recognized words. Estimates are withheld below 30 English words or 50% coverage. Long pages are sampled. Layout, names and specialized terms can affect results. [See the method and data sources](docs/architecture.en.md#reading-analysis).
 
@@ -78,32 +79,32 @@ Save `drift apart` from the example above. On a page where the extension is acti
 
 ### Reading highlights and mastery
 
-- **Read.** On regular web pages, orange marks new terms and blue marks terms in progress. Matching ignores case and handles phrases across inline formatting. Otter limits highlights to 200 per page and skips code and editable fields. Disable highlighting globally or on the current site under Settings, then save.
+- **Read.** On regular web pages, orange marks new terms and blue marks terms in progress. Matching ignores case and handles phrases across inline formatting. Otter limits highlights to 200 per page and skips code and editable fields. Disable highlighting globally or on the current site under 设置 → 网页阅读, then save.
 - **Track progress.** Select 生词 (New), 学习中 (Learning) or 已掌握 (Mastered) on each card. Filter below the search field. Cards for different contexts have independent levels. New takes precedence over Learning. Highlighting stops once all cards for the term are mastered.
 
 ### Spaced repetition, cloze practice and statistics
 
-Open 今日复习 (Review) or 原句填空 (Cloze) from the vocabulary list. Scheduling, grading and statistics run locally without a model key.
+Select 练习 (Practice) in the bottom bar or click the review progress at the top. 今日练习 shows separate progress for 间隔复习 (Spaced review) and 原句填空 (Cloze). Start either task or resume the next available one. Scheduling, grading and statistics run locally without a model key.
 
 <p align="center">
-  <img src="docs/screenshots/fsrs.png" width="31%" alt="Four FSRS ratings and estimated intervals for drift apart">
-  <img src="docs/screenshots/cloze.png" width="31%" alt="The original sentence with initial letters for drift apart">
-  <img src="docs/screenshots/statistics.png" width="31%" alt="Sample streak, mastery distribution, weekly activity and frequently seen terms">
+  <img src="docs/screenshots/fsrs.png" width="31%" alt="Four FSRS ratings and estimated intervals">
+  <img src="docs/screenshots/cloze.png" width="31%" alt="A saved sentence with the target word hidden">
+  <img src="docs/screenshots/statistics.png" width="31%" alt="Sample streak, mastery distribution, weekly calendar and frequently seen terms">
 </p>
 
 **Review.** Recall the meaning from the term and sentence, then click 显示释义. Each button previews the next interval. Choose 忘记 (Again) if you forgot the answer, 困难 (Hard) if recall took effort, 良好 (Good) for normal recall or 简单 (Easy) for effortless recall. FSRS saves each rating immediately and schedules the next review using that card’s history. Again sets the card to New. Successful recall moves active cards to Learning. You can mark a card Mastered manually without recording a rating.
 
 **Cloze.** Supply the word or phrase as it appeared in the sentence. For a saved card *run* in *They ran home*, enter *ran*. Listen to the sentence or reveal the initials for a hint. Grading ignores case, extra spaces and straight versus curly apostrophes. A miss shows the answer, first difference and source link if available. It marks the card New and gives it review priority. Cloze results are separate from FSRS ratings. Otter skips mastered cards, sentences without context and ambiguous inflections.
 
-**Daily plan.** Set the daily limit in 设置 → 学习计划 · FSRS and click 保存设置. Each mode has its own allowance of 10 cards per local day by default, adjustable from 1 to 100. Reviews prioritize missed cloze items, then scheduled cards that are due, then new cards. Same-day repeats use no extra slots. Missed cards that need a new slot wait until tomorrow if the limit is reached. Mastered cards leave the queue by default. Optional refresher reviews wait at least 30 days after the last rating or initial save.
+**Daily plan.** Set the daily limit in 设置 → 学习计划 and click 保存设置. Each mode has its own allowance of 10 cards per local day by default, adjustable from 1 to 100. Reviews prioritize missed cloze items, then scheduled cards that are due, then new cards. Same-day repeats use no extra slots. Missed cards that need a new slot wait until tomorrow if the limit is reached. Mastered cards leave the queue by default. Optional refresher reviews wait at least 30 days after the last rating or initial save.
 
-**Statistics.** Click 统计 for the current streak and mastery distribution. Switch between 7 and 30 days and select a bar for daily counts. Self-reported recall includes Hard, Good and Easy out of all ratings, including repeats. Cloze accuracy uses submitted answers only. Either activity counts toward the streak. The five most frequently encountered unmastered terms use lifetime counts, taking the highest count across contexts for each term.
+**Statistics.** Open 统计 to see today’s scores, the current streak and mastery distribution. Select dates on the weekly calendar. With at least two active days the week switches to a bar chart. Switch to 30 天 for a longer trend and click a bar for daily counts. Self-reported recall includes Hard, Good and Easy out of all ratings, including repeats. Cloze accuracy uses submitted answers only. Either activity counts toward the streak. The top five unmastered terms are ranked by lifetime encounters, taking the highest count across contexts. Click 查看全部 to see the rest.
 
 ## Model access and rewriting
 
 Use a model when you need an explanation tailored to a sentence or want to compare several ways to phrase an idea.
 
-1. Open **设置 → 模型直连** (Settings → Direct model access). Select OpenAI, DeepSeek or a custom OpenAI Chat Completions-compatible provider. Enter your API key, choose a model from the 模型名称 dropdown, then click 保存设置 (Save settings).
+1. Open **设置 → 翻译方式 → 模型直连** (Settings → Translation → Direct model access). Select OpenAI, DeepSeek or a custom OpenAI Chat Completions-compatible provider. Enter your API key, choose a model from the 模型名称 dropdown, then click 保存设置 (Save settings).
 2. **While reading**, select a phrase and click 解释 (Explain). By default, Otter saves the selection, explanation, sentence and source to your vocabulary when the explanation succeeds, including cache hits. Look for 已保存 (Saved).
 3. **Explore a word.** Start with the part of speech, short definition and contextual meaning. Expand AI 深度解析 on a card or in the selection popup. Choose collocations, roots and origins, synonyms, examples, a memory aid, base form, word family, tone or phrase detection. Each topic has its own cache entry. Opening an uncached topic can incur a model charge. Details leave saved meanings intact.
 4. **While writing**, enter English text in a supported field and click **✦** in the lower-right corner. Compare professional, idiomatic, casual and tech-post versions. Click 替换原文 (Replace original) to apply a suggestion, or close the panel to keep your draft.
@@ -111,7 +112,7 @@ Use a model when you need an explanation tailored to a sentence or want to compa
 <table>
   <tr><th>Configure the model</th><th>Explain selections and rewrite text</th></tr>
   <tr>
-    <td valign="top"><a href="docs/screenshots/model.png"><img src="docs/screenshots/model.png" width="390" alt="Provider, API key, model dropdown and Refresh list button in direct mode"></a></td>
+    <td valign="top"><a href="docs/screenshots/model.png"><img src="docs/screenshots/model.png" width="320" alt="Provider, API key, model dropdown and Refresh list button in direct mode"></a></td>
     <td valign="top">
       <a href="docs/screenshots/explain.png"><img src="docs/screenshots/explain.png" width="502" alt="Cached explanation for billows with a Saved indicator"></a><br>
       <a href="docs/screenshots/writing.png"><img src="docs/screenshots/writing.png" width="502" alt="Purple sparkle button in the lower-right corner of a text box"></a><br>
@@ -124,9 +125,9 @@ OpenAI and DeepSeek include preset choices. After entering your key, click 刷�
 
 The screenshots use sample entries, translations and rewrites. For a custom endpoint, enter a base URL such as `https://example.com/v1` or the full `/chat/completions` URL. HTTPS is required outside loopback addresses.
 
-**Automatic saves.** Repeating the same selection in the same sentence on the same page reuses one card. Your edits take precedence. Hover previews, private windows and failed requests skip automatic saving. To opt out, turn off 解释后自动收藏 under 设置 → 模型直连 and click 保存设置.
+**Automatic saves.** Repeating the same selection in the same sentence on the same page reuses one card. Your edits take precedence. Hover previews, private windows and failed requests skip automatic saving. To opt out, turn off 解释后自动收藏 under 设置 → 收藏与缓存 and click 保存设置.
 
-**Explanation cache.** Otter shows 本地缓存 (Local cache) when it reuses an explanation for the same selection, sentence and model settings. Under 设置 → 模型直连 → 解释缓存, set the lifetime (1–365 days, default 7) and capacity (1–2,000 entries, default 200). Click 保存设置 (Save settings) to apply changes, including 恢复默认 (Restore defaults). Age is measured from creation. Otter keeps the newest explanations when the limit drops. 清除缓存 (Clear cache) takes effect immediately and leaves saved vocabulary intact.
+**Explanation cache.** Otter shows 本地缓存 (Local cache) when it reuses an explanation for the same selection, sentence and model settings. Under 设置 → 收藏与缓存 → 解释缓存, set the lifetime (1–365 days, default 7) and capacity (1–2,000 entries, default 200). Click 保存设置 (Save settings) to apply changes, including 恢复默认 (Restore defaults). Age is measured from creation. Otter keeps the newest explanations when the limit drops. 清除缓存 (Clear cache) takes effect immediately and leaves saved vocabulary intact.
 
 **Privacy and costs.** The key is stored unencrypted in the extension’s local settings. Direct mode sends the selection and its sentence or the draft to the provider you choose. Switching to direct mode turns hover translation off. Enabling it can trigger billable requests as you move over unhighlighted words. [Read the privacy guide](docs/privacy.en.md).
 

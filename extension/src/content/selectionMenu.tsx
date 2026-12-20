@@ -130,7 +130,7 @@ function FloatingMenu({ phrase, text, sentence, top, left, above, onDone }: Menu
     }
     try {
       await saveWord(payload)
-      setToast('已保存到我的词汇')
+      setToast('已保存到我的词库')
       setIsError(false)
     } catch (e) {
       setToast(e instanceof Error && e.message ? e.message : '保存失败')

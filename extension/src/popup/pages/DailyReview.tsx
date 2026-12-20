@@ -85,10 +85,10 @@ type Props = {
 
 export function DailyReview({ plan: { done, total, next, nextDue, remaining }, day, now, onBack, practice }: Props) {
   return (
-    <section className="flex max-h-[524px] flex-col gap-3 p-4">
+    <section className="flex h-full bg-otter-canvas flex-col gap-3 p-4">
       <div className="flex items-center justify-between">
-        <button type="button" className="flex items-center gap-1 text-otter-muted hover:text-otter-accent" onClick={onBack}>
-          <Icon name="back" size={16} />词库
+        <button type="button" className="flex items-center gap-1 text-otter-muted hover:text-otter-accent" aria-label="返回今日练习" onClick={onBack}>
+          <Icon name="back" size={16} />练习
         </button>
         <h2 className="text-base font-bold">今日复习</h2>
         <span className="font-semibold text-otter-accent" aria-live="polite">{done} / {total}</span>

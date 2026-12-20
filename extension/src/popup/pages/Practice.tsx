@@ -98,9 +98,9 @@ export function Practice({ words, day, limit, back, review }: Props) {
   }, [initial, day, limit])
   const question = plan?.queue[position]
   return (
-    <section className="flex max-h-[524px] flex-col gap-3 p-4">
+    <section className="flex h-full bg-otter-canvas flex-col gap-3 p-4">
       <div className="flex items-center justify-between">
-        <button type="button" className="flex items-center gap-1 text-otter-muted" onClick={back}><Icon name="back" size={16} />词库</button>
+        <button type="button" className="flex items-center gap-1 text-otter-muted" aria-label="返回今日练习" onClick={back}><Icon name="back" size={16} />练习</button>
         <h2 className="text-base font-bold">原句填空</h2>
         <span className="font-semibold text-otter-accent">{plan && `${plan.done + position + Number(!!question)} / ${plan.done + plan.queue.length}`}</span>
       </div>

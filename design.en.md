@@ -8,4 +8,10 @@ Otter keeps vocabulary, reading and writing in one browser extension. Users can 
 2. **Portable vocabulary.** Store words in SQLite WASM on OPFS. Support standard SQLite exports, imports and scheduled backups. Keep model keys separate.
 3. **Controlled recovery.** Merge by default. Confirm full replacement. Preserve live data on validation or write failure.
 
+## Popup navigation
+
+The popup supports widths from 320 to 390 px. A fixed header shows review progress and the settings shortcut. The labeled tabs keep Vocabulary, Reading, Practice and Statistics in reach while the content scrolls. The vocabulary view menu and sort button serve different purposes. The practice hub separates the number of cards reviewed from cloze accuracy. Today’s scores stay visible above the selected statistics period.
+
+Settings groups web reading, speech and the study plan together. Translation and cache preferences share a second group. Backup and diagnostics share the last group. Detail screens keep Save visible. Leaving an edited screen requires confirmation before discarding changes.
+
 See [architecture](docs/architecture.en.md), [database format](docs/data-model.en.md) and [privacy](docs/privacy.en.md).

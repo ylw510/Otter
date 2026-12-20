@@ -28,7 +28,9 @@ export function learningStats(words: Word[], activity: Activity[], period: 7 | 3
   }
   return {
     total: words.length, counts, streak, trend,
+    today: trend[trend.length - 1],
+    calendar: period === 7 && trend.filter(d => d.attempts || d.ratings).length < 2,
     ratings: sum('ratings'), remembered: sum('remembered'), attempts: sum('attempts'), correct: sum('correct'),
-    frequent: [...frequent.values()].sort((a, b) => b.encounters - a.encounters).slice(0, 5),
+    frequent: [...frequent.values()].sort((a, b) => b.encounters - a.encounters),
   }
 }

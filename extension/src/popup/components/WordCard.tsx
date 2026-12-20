@@ -6,7 +6,7 @@ import { AnalysisPanel } from '../../AnalysisPanel'
 import { ReadingPreferences } from '../readingPreferences'
 import type { Word } from '../../types'
 import { appendReturnHighlightUrl } from '../../utils/appendReturnHighlightUrl'
-import { deleteWord, updateWord } from '../../utils/storage'
+import { deleteWord, focusAction, updateWord } from '../../utils/storage'
 import { wordMeaning } from '../../utils/wordMeaning'
 import { MasterySelect } from './Mastery'
 import { SpeakButton } from './SpeakButton'
@@ -195,6 +195,21 @@ export function WordCard({ word, compact }: Props) {
           })}
         </p>
       )}
+      {mode === 'view' && <div className="mt-2 text-xs">
+        <button type="button" className="rounded-lg bg-otter-canvas px-2 py-1.5 text-otter-accent aria-pressed:bg-otter-tint"
+          disabled={busy} aria-pressed={word.focus === 'marked'} onClick={async () => {
+            setBusy(true)
+            setError(null)
+            try {
+              await focusAction(word.id, word.focus === 'marked' ? 'reset' : 'mark')
+            } catch (e) {
+              setError(e instanceof Error ? e.message : '标记失败')
+            } finally {
+              setBusy(false)
+            }
+          }}>{word.focus === 'marked' ? '已标记易混淆 · 取消' : '标记易混淆'}</button>
+        {error && <p role="alert" className="text-otter-danger">{error}</p>}
+      </div>}
       <footer className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-otter-subtle">
         <span className="shrink-0" title="每张词卡在同一页面内最多记录一次">遇见 {word.encounters} 次</span>
         {word.source_url ? (

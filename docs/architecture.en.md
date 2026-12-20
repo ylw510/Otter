@@ -31,12 +31,20 @@
 3. Matched saved terms are grouped, with New taking precedence over Learning. The panel lists up to 20 active terms and 12 suggested words. Suggestions include B2+ and less common B1 vocabulary outside saved matches, ordered by occurrence count. Analysis does not increment encounters.
 4. The [bundled list](../extension/public/reading/levels.txt) combines English levels from [cefr-analyzer 0.1.1](https://www.npmjs.com/package/cefr-analyzer/v/0.1.1) ([MIT](../extension/public/licenses/cefr-analyzer.txt)) and the first 5,000 words from [popular-english-words 1.0.2](https://www.npmjs.com/package/popular-english-words/v/1.0.2) ([ISC](../extension/public/licenses/popular-english-words.txt)). For maintenance, extract `src/vocabulary/dict.ts` and `words.js` from the respective npm packages and run `node extension/scripts/prepare-reading.mjs path/to/dict.ts path/to/words.js`. Normal builds use the checked-in list.
 
+## Bilingual reading and sentence feedback
+
+[Bilingual reading](../extension/src/content/bilingual.ts) shares the article root and text exclusions. Full mode uses IntersectionObserver to queue visible blocks and MutationObserver to batch updates. Hover waits 550 ms. Selection mode translates intersecting paragraphs. Translations live in closed shadow roots. Closing disconnects observers, removes notes and discards late responses.
+
+The [paragraph translator](../extension/src/content/paragraphTranslator.ts) reuses identical translations within a session and waits for manual retry after a service error. The content script calls browser translation or sends `TRANSLATE_PARAGRAPH` serially. The service worker restricts paragraph messages to regular web pages and `COACH_SENTENCE` to extension pages. Both bypass explanation caching and automatic saving.
+
 ## Local study flow
 
 1. The [scheduler](../extension/src/schedule.ts) bundles [ts-fsrs](../extension/public/licenses/ts-fsrs.txt) for FSRS-6 with 90% target retention, fuzz disabled and a single 10-minute step for learning and relearning. The popup preview and database share these parameters. Optional refresher reviews keep Mastered on Good or Easy. Hard or Again returns the card to regular study.
 2. [Cloze generation](../extension/src/cloze.ts) reuses the offline inflection index and highlight matcher. Exact terms take precedence. Repeated instances of one answer share a blank response. If several inflections match without an exact term, the sentence is skipped. The popup compares answers locally.
 3. The service worker accepts ratings, cloze results and activity requests only from the extension UI and reads the quota from local settings. The database checks the date, allowance and review eligibility, including the expected repetition count, in the transaction that updates the card, daily record and revision. Duplicate submissions cannot inflate scores.
 4. [Statistics](../extension/src/statistics.ts) fill gaps in the trend by local calendar date. Streaks count back from today, or yesterday if today is still empty. Mastery and frequent terms reflect the current vocabulary regardless of the selected period.
+
+The [notebook](../extension/src/weakWords.ts) combines review misses, incorrect cloze answers and drills by card ID with manual flags, encounter counts and age in local calendar days. `GET_MISTAKES` reads only days with errors or drills. `FOCUS_ACTION` updates flags or drills and the backup revision. Drills snapshot the filtered list and can repeat just the missed cards.
 
 ## Backup flow
 

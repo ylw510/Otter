@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
+import type { ReadingMode } from '../../content/bilingual'
+import { ReadingPreferences } from '../readingPreferences'
 import { Icon } from '../../Icon'
 import { inflectionIndex } from '../../background/inflections'
 import type { Article } from '../../content/article'
@@ -67,6 +69,45 @@ function Term({ term, source, onSaved }: { term: FocusTerm; source: Report['sour
 }
 
 const colors = ['bg-teal-500', 'bg-cyan-500', 'bg-blue-500', 'bg-indigo-500', 'bg-violet-500', 'bg-fuchsia-500']
+
+function ParallelControls({ report }: { report: Report }) {
+  const { translationMode } = useContext(ReadingPreferences)
+  const [mode, setMode] = useState(report.source.mode)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function toggle(next: ReadingMode) {
+    if (translationMode === 'direct' && next !== 'off' &&
+        !window.confirm(`将把${next === 'all' ? '进入视野' : '鼠标悬停'}的英文段落发送给模型服务商，可能产生费用。开启双语阅读？`)) return
+    setBusy(true)
+    setError('')
+    try {
+      const result = await chrome.tabs.sendMessage(report.tabId, {
+        type: 'OTTER_BILINGUAL', mode: next, url: report.source.source_url, translationMode,
+      })
+      if (!result?.mode) throw new Error(result?.error || '请刷新网页后重试')
+      setMode(result.mode)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '无法切换双语阅读')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <section className="mb-3 space-y-2">
+    <div className="flex items-center justify-between">
+      <h3 className="font-semibold">双语对照</h3>
+      <span className="text-[11px] text-otter-muted">{translationMode === 'direct' ? '模型直连 · 可能收费' : '本机翻译'} · Alt+Shift+B</span>
+    </div>
+    <div className="flex gap-1 rounded-xl bg-otter-canvas p-1" role="group" aria-label="双语对照">
+      {([['off', '原文'], ['all', '全文双语'], ['hover', '悬浮译段']] as const).map(([id, label]) =>
+        <button key={id} disabled={busy} aria-pressed={mode === id} onClick={() => void toggle(id)}
+          className="flex-1 rounded-lg py-1.5 text-xs text-otter-muted aria-pressed:bg-white aria-pressed:font-semibold aria-pressed:text-otter-accent aria-pressed:shadow-sm">
+          {label}
+        </button>)}
+    </div>
+    {mode === 'selection' && <p className="text-xs text-otter-muted">已翻译选中段落，点「原文」收起。</p>}
+    {error && <p role="alert" className="text-xs text-otter-danger">{error}</p>}
+  </section>
+}
 
 function Overview({ report }: { report: Report }) {
   const { source, total, minutes, saved, active, level, known, counts, tabId } = report
@@ -155,6 +196,7 @@ export function Reading() {
       </div>
       {error ? <p className="panel text-otter-muted" role="alert">{error}</p> : !report
         ? <p role="status" className="text-otter-muted">正在本机分析正文…</p> : <>
+          <ParallelControls report={report} />
           <Overview report={report} />
           <div id="reading-terms" />
           {report.focus.length > 0 && <section className="border-b border-otter-border pt-3">

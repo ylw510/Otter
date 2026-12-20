@@ -1,3 +1,4 @@
+import { selectedParagraphs, translateSelection } from './bilingual'
 import { AnalysisPanel } from '../AnalysisPanel'
 import { splitSummary } from '../analysis'
 import { speakText } from '../utils/speakText'
@@ -47,6 +48,7 @@ function eventPathIncludesBrandHost(e: Event): boolean {
 }
 
 type MenuProps = {
+  paragraphs: HTMLElement[]
   phrase?: PhraseMatch
   sentence: string
   text: string
@@ -56,7 +58,7 @@ type MenuProps = {
   onDone: () => void
 }
 
-function FloatingMenu({ phrase, text, sentence, top, left, above, onDone }: MenuProps) {
+function FloatingMenu({ paragraphs, phrase, text, sentence, top, left, above, onDone }: MenuProps) {
   const [toast, setToast] = useState<string | null>(null)
   const [isError, setIsError] = useState(false)
   const [subject, setSubject] = useState(text)
@@ -185,6 +187,8 @@ function FloatingMenu({ phrase, text, sentence, top, left, above, onDone }: Menu
         <button type="button" disabled={busy} onClick={e => { if (e.isTrusted) void handleExplain() }}>
           <Icon name="book" size={16} /> {browser ? '翻译' : '解释'}
         </button>
+        {paragraphs.length > 0 && <button type="button" title="双语对照所选段落 · Alt+Shift+B 关闭" disabled={busy}
+          onClick={e => { if (e.isTrusted) { translateSelection(paragraphs); onDone() } }}>译段</button>}
         <button type="button" title="复制选区" aria-label="复制选区"
           onClick={e => { if (e.isTrusted) void copy() }}>
           <Icon name={copied ? 'check' : 'copy'} size={15} />{copied ? '已复制' : '复制'}
@@ -277,7 +281,7 @@ export function initSelectionMenu() {
       const anchor = above ? rect.top - 50 : rect.bottom + 8
       const top = Math.max(4, Math.min(anchor, window.innerHeight - 46))
       const center = rect.left + rect.width / 2
-      const margin = Math.min(164, window.innerWidth / 2)
+      const margin = Math.min(192, window.innerWidth / 2)
       const left = Math.max(margin, Math.min(center, window.innerWidth - margin))
 
       const { sentence, offset } = selectionContext(selected) ?? { sentence: '', offset: 0 }
@@ -292,6 +296,7 @@ export function initSelectionMenu() {
       reactRoot?.render(
         <FloatingMenu
           key={JSON.stringify([selected, sentence, offset])}
+          paragraphs={selection?.rangeCount ? selectedParagraphs(selection.getRangeAt(0)) : []}
           phrase={phrase}
           sentence={sentence}
           text={selected}

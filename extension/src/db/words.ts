@@ -3,13 +3,13 @@ import { defaultStudy, dueAt, isMastery, localDay, validLimit } from '../learnin
 import { rate, validSchedule } from '../schedule'
 import { wordMeaning } from '../utils/wordMeaning'
 import type {
-  Activity, HighlightAction, HighlightCard, HighlightTerm, PracticeRequest, ReviewRequest,
+  Activity, FocusAction, MistakeDay, HighlightAction, HighlightCard, HighlightTerm, PracticeRequest, ReviewRequest,
   SaveWordRequest, SetMasteryRequest, StudySettings, UpdateWordRequest, Word,
 } from '../types'
 import type { DatabaseInfo, ImportMode, ImportResult } from './protocol'
 
 const APP_ID = 0x4f545452 // OTTR
-const VERSION = 4
+const VERSION = 5
 const ORIGINAL_COLUMNS = 'id, word, sentence, translation, explanation, source_url, source_site, source_title, created_at'
 const V2_COLUMNS = `${ORIGINAL_COLUMNS}, mastery, reviewed_on`
 const V3_COLUMNS = `${V2_COLUMNS}, encounters`
@@ -19,7 +19,7 @@ const CHANGE = 'UPDATE meta SET revision = lower(hex(randomblob(16)))'
 
 function checkVersion(db: Database) {
   const version = db.selectValue('PRAGMA user_version')
-  if (db.selectValue('PRAGMA application_id') !== APP_ID || (version !== 1 && version !== 2 && version !== 3 && version !== VERSION)) {
+  if (db.selectValue('PRAGMA application_id') !== APP_ID || (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== VERSION)) {
     throw new Error('请选择当前版本的 Otter 数据库文件')
   }
   return version
@@ -101,6 +101,21 @@ const MIGRATE_V4 = `
     cloze INTEGER CHECK (cloze IN (0,1)),
     PRIMARY KEY (word_id, day)
   ) STRICT;
+  PRAGMA user_version=4;
+`
+
+const MIGRATE_V5 = `
+  CREATE TABLE focus_flags (
+    word_id TEXT PRIMARY KEY REFERENCES words(id) ON DELETE CASCADE,
+    state TEXT NOT NULL CHECK(state IN ('marked','dismissed'))
+  ) STRICT;
+  CREATE TABLE drills (
+    word_id TEXT NOT NULL REFERENCES words(id) ON DELETE CASCADE,
+    day TEXT NOT NULL,
+    attempts INTEGER NOT NULL CHECK(attempts BETWEEN 1 AND 100000),
+    missed INTEGER NOT NULL CHECK(missed BETWEEN 0 AND attempts),
+    PRIMARY KEY (word_id, day)
+  ) STRICT;
   PRAGMA user_version=${VERSION};
 `
 
@@ -114,7 +129,8 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
     db.transaction(() => {
       if (version === 1) db.exec(MIGRATE_V2)
       if (version < 3) db.exec(MIGRATE_V3)
-      db.exec(MIGRATE_V4)
+      if (version < 4) db.exec(MIGRATE_V4)
+      db.exec(MIGRATE_V5)
     })
   }
 
@@ -124,6 +140,7 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
       reference.exec(CREATE_V1)
       if (version >= 2) reference.exec(MIGRATE_V2)
       if (version >= 3) reference.exec(MIGRATE_V3)
+      if (version >= 4) reference.exec(MIGRATE_V4)
       return schema(reference)
     } finally {
       reference.close()
@@ -178,7 +195,7 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
         } finally {
           insert.finalize()
         }
-        if (version === VERSION) {
+        if (version >= 4) {
           if (source.selectValue('PRAGMA foreign_key_check') !== undefined) throw new Error('学习记录缺少对应词卡')
           source.exec({
             sql: 'SELECT word_id, day, ratings, remembered, cloze FROM study_days',
@@ -187,6 +204,21 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
               if (!validDay(String(row[1]))) throw new Error('学习记录日期无效')
               // Merge preserves local cards and their entire learning history.
               if (added.has(String(row[0]))) db.exec('INSERT INTO study_days VALUES(?,?,?,?,?)', { bind: row })
+            },
+          })
+        }
+        if (version >= 5) {
+          source.exec({
+            sql: 'SELECT word_id, state FROM focus_flags', rowMode: 'array',
+            callback(row) {
+              if (added.has(String(row[0]))) db.exec('INSERT INTO focus_flags VALUES(?,?)', { bind: row })
+            },
+          })
+          source.exec({
+            sql: 'SELECT word_id, day, attempts, missed FROM drills', rowMode: 'array',
+            callback(row) {
+              if (!validDay(String(row[1]))) throw new Error('专项练习日期无效')
+              if (added.has(String(row[0]))) db.exec('INSERT INTO drills VALUES(?,?,?,?)', { bind: row })
             },
           })
         }
@@ -211,10 +243,38 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
     return word
   }
 
+  function reopen(id: string) {
+    db.exec("DELETE FROM focus_flags WHERE word_id=? AND state='dismissed'", { bind: [id] })
+  }
+
   return {
     info,
+    mistakes: () => db.selectObjects(`SELECT word_id AS id, day, sum(forgot) AS forgot,
+      sum(spelling) AS spelling, sum(missed) AS missed, sum(drills) AS drills FROM (
+        SELECT word_id, day, ratings-remembered AS forgot, coalesce(cloze=0,0) AS spelling, 0 AS missed, 0 AS drills
+        FROM study_days WHERE ratings>remembered OR cloze=0
+        UNION ALL SELECT word_id, day, 0, 0, missed, attempts FROM drills
+      ) GROUP BY word_id, day ORDER BY day DESC`) as MistakeDay[],
+    focus({ id, action }: FocusAction) {
+      return db.transaction(() => {
+        if (!db.selectValue('SELECT 1 FROM words WHERE id=?', [id])) throw new Error('词条不存在')
+        if (action === 'dismiss' || action === 'mark') {
+          db.exec(`INSERT INTO focus_flags VALUES(?,?) ON CONFLICT(word_id) DO UPDATE SET state=excluded.state`,
+            { bind: [id, action === 'mark' ? 'marked' : 'dismissed'] })
+        } else if (action === 'reset') {
+          db.exec('DELETE FROM focus_flags WHERE word_id=?', { bind: [id] })
+        } else if (action === 'miss' || action === 'pass') {
+          db.exec(`INSERT INTO drills VALUES(?,?,1,?) ON CONFLICT(word_id,day)
+            DO UPDATE SET attempts=attempts+1, missed=missed+excluded.missed`,
+            { bind: [id, localDay(), Number(action === 'miss')] })
+          if (action === 'miss') reopen(id)
+        } else throw new Error('未知的错题本操作')
+        db.exec(CHANGE)
+        return true
+      })
+    },
     restore,
-    list: () => db.selectObjects(`SELECT ${COLUMNS} FROM words ORDER BY created_at DESC, id DESC`).map(asWord),
+    list: () => db.selectObjects(`SELECT ${COLUMNS}, state AS focus FROM words LEFT JOIN focus_flags ON words.id=focus_flags.word_id ORDER BY created_at DESC, id DESC`).map(asWord),
     highlights: () => db.selectObjects(
       "SELECT id, word, mastery FROM words WHERE mastery != 'mastered' ORDER BY mastery='new' DESC, created_at DESC, id DESC",
     ) as Omit<HighlightTerm, 'forms'>[],
@@ -266,6 +326,7 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
         if ((word.schedule?.reps ?? 0) !== reps || dueAt(word, settings) > now) {
           throw new Error('这张词卡已复习或尚未到期')
         }
+        if (grade === 1) reopen(id)
         const { mastery, schedule } = rate(word, grade, now)
         const row = db.selectObject(`UPDATE words SET mastery=?, reviewed_on=?, schedule=?, priority=0
           WHERE id=? RETURNING ${COLUMNS}`, [mastery, day, JSON.stringify(schedule), id])
@@ -282,6 +343,7 @@ export function openWords(sqlite: Sqlite3Static, db: Database) {
         if (word.practiced_on === day) throw new Error('今天已完成这道填空')
         if (word.mastery === 'mastered') throw new Error('该词已掌握，请返回词库重新开始')
         if (!word.sentence?.trim() || typeof correct !== 'boolean') throw new Error('无效的填空记录')
+        if (!correct) reopen(id)
         const row = db.selectObject(`UPDATE words SET practiced_on=?,
           priority=CASE WHEN ? THEN priority ELSE 1 END, mastery=CASE WHEN ? THEN mastery ELSE 'new' END
           WHERE id=? RETURNING ${COLUMNS}`, [day, Number(correct), Number(correct), id])

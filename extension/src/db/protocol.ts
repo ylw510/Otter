@@ -1,5 +1,5 @@
 import type {
-  Activity, DeleteWordRequest, HighlightAction, HighlightCard, HighlightTerm, PracticeRequest, ReviewRequest,
+  Activity, FocusAction, MistakeDay, DeleteWordRequest, HighlightAction, HighlightCard, HighlightTerm, PracticeRequest, ReviewRequest,
   SaveWordRequest, SetMasteryRequest, StudySettings, UpdateWordRequest, Word,
 } from '../types'
 
@@ -21,6 +21,8 @@ export type DbCommand =
   | { type: 'RATE_REVIEW'; payload: ReviewRequest; settings: StudySettings }
   | { type: 'CHECK_PRACTICE'; payload: PracticeRequest; settings: StudySettings }
   | { type: 'GET_ACTIVITY' }
+  | { type: 'GET_MISTAKES' }
+  | { type: 'FOCUS_ACTION'; payload: FocusAction }
   | { type: 'INFO' }
   | { type: 'EXPORT' }
   | { type: 'IMPORT'; mode: ImportMode; url: string; revision: string }
@@ -34,6 +36,8 @@ export type DbResults = {
   RATE_REVIEW: Word
   CHECK_PRACTICE: Word
   GET_ACTIVITY: Activity[]
+  GET_MISTAKES: MistakeDay[]
+  FOCUS_ACTION: boolean
   SET_MASTERY: Word
   GET_HIGHLIGHTS: HighlightTerm[]
   GET_HIGHLIGHT_CARD: HighlightCard

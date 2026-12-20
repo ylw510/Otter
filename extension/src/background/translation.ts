@@ -1,6 +1,6 @@
 import { topics } from '../analysis'
 import type { AppConfig } from '../config/appConfig'
-import type { ExplainRequest, Message, RewriteRequest } from '../types'
+import type { ExplainRequest, Message, SentenceTask, RewriteRequest } from '../types'
 import { saveVocabulary } from './database'
 import { explainOnce } from './explanationCache'
 import { createDirectClient } from './directClient'
@@ -9,10 +9,17 @@ export async function handleTranslation(cfg: AppConfig, message: Message, incogn
   if (message.hover && !cfg.hoverTranslateEnabled) throw new Error('悬浮翻译已关闭')
   if (cfg.translationMode === 'browser') {
     if (message.type === 'EXPLAIN_TEXT') throw new Error('已切换到浏览器翻译，请重新选词')
+    if (message.type === 'COACH_SENTENCE') throw new Error('AI 批改需要在设置中启用模型直连')
+    if (message.type === 'TRANSLATE_PARAGRAPH') throw new Error('翻译方式已改变，请重新开启双语阅读')
     throw new Error('英文改写需要在 Otter 设置中选择「模型直连」')
   }
   const client = createDirectClient(cfg.direct)
   try {
+    if (message.type === 'COACH_SENTENCE') return await client.coach(message.payload as SentenceTask)
+    if (message.type === 'TRANSLATE_PARAGRAPH') {
+      if (incognito) throw new Error('无痕窗口不支持双语阅读')
+      return await client.paragraph(message.payload as string)
+    }
     if (message.type === 'EXPLAIN_TEXT') {
       const input = message.payload as ExplainRequest
       if (input.topic !== undefined && (message.hover || typeof input.topic !== 'string' || !Object.hasOwn(topics, input.topic))) {

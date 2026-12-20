@@ -4,7 +4,7 @@ import { cachedExplanation, trimExplanationCache } from './explanationCache'
 import { handleTranslation } from './translation'
 import { contentPreferences, loadAppConfig } from '../config/appConfig'
 import { notifyHighlightsChanged, notifyWordsChanged } from './wordsChanged'
-import type { PracticeRequest, ReviewRequest, SetMasteryRequest, DeleteWordRequest, Message, SaveWordRequest, UpdateWordRequest } from '../types'
+import type { FocusAction, PracticeRequest, ReviewRequest, SetMasteryRequest, DeleteWordRequest, Message, SaveWordRequest, UpdateWordRequest } from '../types'
 import type { BackupCommand } from '../db/backup'
 import { handleBackup, registerBackups } from './backup'
 import { database, saveVocabulary } from './database'
@@ -34,6 +34,12 @@ async function handleMessage(message: Message | BackupCommand, sender: chrome.ru
       return typeof message.payload === 'string' ? pronunciation(message.payload) : ''
     case 'GET_PREFERENCES':
       return contentPreferences(await loadAppConfig())
+    case 'COACH_SENTENCE':
+      if (!extensionPage) throw new Error('仅允许在扩展内提交造句')
+      return handleTranslation(await loadAppConfig(), message)
+    case 'TRANSLATE_PARAGRAPH':
+      if (!sender.tab || sender.tab.incognito || !/^https?:/.test(sender.url ?? '')) throw new Error('请在普通网页中打开双语阅读')
+      return handleTranslation(await loadAppConfig(), message)
     case 'REWRITE_TEXT':
     case 'EXPLAIN_TEXT':
       return handleTranslation(await loadAppConfig(), message, sender.tab?.incognito)
@@ -77,6 +83,15 @@ async function handleMessage(message: Message | BackupCommand, sender: chrome.ru
         : await database({ type: 'CHECK_PRACTICE', payload: message.payload as PracticeRequest, settings })
       notifyWordsChanged(message.type === 'RATE_REVIEW' || !(message.payload as PracticeRequest).correct)
       return word
+    }
+    case 'GET_MISTAKES':
+      if (!extensionPage) throw new Error('仅允许在扩展内查看错题记录')
+      return database({ type: 'GET_MISTAKES' })
+    case 'FOCUS_ACTION': {
+      if (!extensionPage) throw new Error('仅允许在扩展内操作错题本')
+      const result = await database({ type: 'FOCUS_ACTION', payload: message.payload as FocusAction })
+      notifyWordsChanged(false)
+      return result
     }
     case 'GET_ACTIVITY':
       if (!extensionPage) throw new Error('仅允许在扩展内查看学习记录')

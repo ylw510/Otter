@@ -1,4 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
+import { readingMode } from './bilingual'
 import { SavedHover } from './SavedHover'
 import { highlightAt } from './vocabularyHighlight'
 import type { Root } from 'react-dom/client'
@@ -84,7 +85,7 @@ function TooltipView({ left, top, body, loading }: TipProps) {
 }
 
 async function runHoverExplain(e: MouseEvent) {
-  if (!preferences.hoverTranslateEnabled) {
+  if (!preferences.hoverTranslateEnabled || readingMode() === 'hover') {
     hideTooltip()
     return
   }

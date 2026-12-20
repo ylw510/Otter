@@ -30,12 +30,20 @@
 3. 已收藏词条按词汇分组，优先标记生词，其次学习中。最多展示 20 个尚未掌握的匹配词，以及 12 个建议预习的词。候选来自未被收藏匹配覆盖的 B2 及以上词汇和非常用 B1 词汇，优先展示文中出现次数较多的词。阅读分析本身不增加遇见次数。
 4. [本机词表](../extension/public/reading/levels.txt) 使用 [cefr-analyzer 0.1.1](https://www.npmjs.com/package/cefr-analyzer/v/0.1.1) 的英文词级数据（[MIT](../extension/public/licenses/cefr-analyzer.txt)）和 [popular-english-words 1.0.2](https://www.npmjs.com/package/popular-english-words/v/1.0.2) 的前 5,000 个常用词（[ISC](../extension/public/licenses/popular-english-words.txt)）。维护时从两份 npm 包中分别提取 `src/vocabulary/dict.ts` 和 `words.js`，运行 `node extension/scripts/prepare-reading.mjs path/to/dict.ts path/to/words.js` 重新生成。常规构建直接使用仓库中的词表。
 
+## 双语阅读与造句
+
+[双语阅读](../extension/src/content/bilingual.ts) 复用正文定位和排除规则。全文模式用 IntersectionObserver 维护可见队列，MutationObserver 合并处理正文变化。悬浮模式等待 550 毫秒，选区模式按相交段落翻译。译文用独立的封闭 Shadow DOM 显示。关闭时断开观察器、移除译文并丢弃迟到的响应。
+
+[段落翻译器](../extension/src/content/paragraphTranslator.ts) 在每轮阅读中复用相同原文的译文，服务失败后等待手动重试。内容脚本串行调用浏览器翻译或发起 `TRANSLATE_PARAGRAPH`。Service Worker 限制段落请求来自普通网页，限制 `COACH_SENTENCE` 来自扩展界面。两者独立于词条解释缓存和自动收藏。
+
 ## 本地学习流程
 
 1. [排程模块](../extension/src/schedule.ts) 使用随扩展打包的 [ts-fsrs](../extension/public/licenses/ts-fsrs.txt) 实现 FSRS-6，目标记忆保持率为 90%，关闭随机扰动，学习与重新学习步长均为 10 分钟。弹窗预览和数据库写入共用同一套参数。已掌握词汇开启低频复习后，选择「良好」或「简单」保留已掌握状态，选择「困难」或「忘记」则重新加入常规学习。
 2. [填空出题](../extension/src/cloze.ts) 复用本地词形表和网页匹配器，优先匹配收藏原词。同一答案重复出现时同时挖空。没有原词且匹配到多个不同变形时跳过。答案在弹窗内比较。
 3. Service Worker 仅接受扩展界面的评分、填空和统计请求，从本机设置读取额度。数据库在同一事务中核对日期、额度、到期时间和复习次数，写入词卡、每日记录及备份版本标记。重复提交不会重复计分。
 4. [统计模块](../extension/src/statistics.ts) 以本地自然日补齐趋势中的空日期。连续学习天数从今天往前算，今天尚未学习时从昨天开始。掌握分布和高频词使用当前词库，不受趋势时间范围影响。
+
+[错题本](../extension/src/weakWords.ts) 按词卡 ID 汇总复习遗忘、填空错误和专项练习，结合手动标记、遇见次数与本地日历天数分类。`GET_MISTAKES` 只读取有错误或加练的日期。`FOCUS_ACTION` 更新标记或专项记录并触发备份版本变更。练习时冻结筛选结果，下一轮可只保留本轮未记住的词。
 
 ## 备份流程
 

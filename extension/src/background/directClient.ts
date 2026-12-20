@@ -1,6 +1,6 @@
 import { formatSummary, type Topic } from '../analysis'
 import { validateDirect, type DirectConfig } from '../config/direct'
-import { DEFAULT_STYLES, type ExplainRequest, type RewriteRequest } from '../types'
+import { DEFAULT_STYLES, type ExplainRequest, type RewriteRequest, type Feedback, type SentenceTask } from '../types'
 
 const INVALID = '模型返回格式异常，请检查模型是否支持 Chat Completions'
 
@@ -80,6 +80,39 @@ const instructions: Record<Topic, string> = {
 
 export function createDirectClient(cfg: DirectConfig) {
   return {
+    async paragraph(text: string) {
+      if (typeof text !== 'string') throw new Error('无效的段落')
+      const translation = await complete(cfg,
+        'Translate the English text faithfully into Simplified Chinese. Preserve names, numbers and terminology. Return only the translation in plain text.',
+        { text })
+      return { translation }
+    },
+    async coach({ text, sentence }: SentenceTask): Promise<Feedback> {
+      if (typeof text !== 'string' || !text.trim() || text.length > 240 ||
+          typeof sentence !== 'string' || !/[a-z]/i.test(sentence) || sentence.length > 1000) {
+        throw new Error('请选择词汇并输入 1–1000 字符的英文句子')
+      }
+      const reply = await complete(cfg,
+        'You are an English writing tutor. The target word or phrase is text and the learner wrote sentence. ' +
+        'Check grammar and whether the target is used naturally, allowing inflection and split phrases. Explicitly flag a missing target. ' +
+        'Preserve intent and use the target in the improved sentence. Do not invent issues. ' +
+        'Return only JSON with six nonempty string fields: grammar (简明中文语法反馈), usage (中文目标词用法评价), ' +
+        'improved (natural English revision), reason (中文修改理由), example (another English example in a similar situation), translation (例句中文翻译).',
+        { text: text.trim(), sentence: sentence.trim() })
+      let data
+      try {
+        data = JSON.parse(reply.replace(/^```(?:json)?\s*|\s*```$/gi, ''))
+      } catch {
+        throw new Error(INVALID)
+      }
+      const field = (key: keyof Feedback) => {
+        const value = data?.[key]
+        if (typeof value !== 'string' || !value.trim() || value.length > 3000) throw new Error(INVALID)
+        return value.trim()
+      }
+      return { grammar: field('grammar'), usage: field('usage'), improved: field('improved'),
+        reason: field('reason'), example: field('example'), translation: field('translation') }
+    },
     async explain({ text, sentence, topic }: ExplainRequest) {
       const input = { text, sentence: sentence?.slice(0, 5000) }
       if (topic !== undefined) {

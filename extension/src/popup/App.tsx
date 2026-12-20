@@ -9,6 +9,8 @@ import { Reading } from './pages/Reading'
 import { Statistics } from './pages/Statistics'
 import { Settings } from './pages/Settings'
 import { WordList, type ListFilters } from './pages/WordList'
+import { SentenceCoach } from './pages/SentenceCoach'
+import { Notebook } from './pages/Notebook'
 import { StudyHub } from './pages/StudyHub'
 import { DailyReview } from './pages/DailyReview'
 import { Practice } from './pages/Practice'
@@ -20,7 +22,7 @@ const tabs = [
   ['statistics', 'stats', '统计'],
 ] as const
 
-type Page = (typeof tabs)[number][0] | 'review' | 'practice'
+type Page = (typeof tabs)[number][0] | 'review' | 'practice' | 'coach' | 'notebook'
 
 export function App() {
   return location.hash === '#backup' ? <Backup /> : <Popup />
@@ -28,11 +30,11 @@ export function App() {
 
 function Popup() {
   const [page, setPage] = useState<Page>('list')
-  const [settingsPage, setSettingsPage] = useState<'menu' | 'study'>()
+  const [settingsPage, setSettingsPage] = useState<'menu' | 'study' | 'translation'>()
   const [filters, setFilters] = useState<ListFilters>({ query: '', filter: 'all', oldestFirst: false })
   const study = useStudy()
   const { plan, day, now, settings, words, loading, error } = study
-  const active = page === 'review' || page === 'practice' ? 'study' : page
+  const active = tabs.some(([id]) => id === page) ? page : 'study'
   const hub = () => setPage('study')
   const review = () => setPage('review')
   const practice = () => setPage('practice')
@@ -58,7 +60,10 @@ function Popup() {
       case 'statistics': return <Statistics words={words} day={day} />
       case 'review': return <DailyReview key={day} day={day} now={now} plan={plan} onBack={hub} practice={practice} />
       case 'practice': return <Practice key={day} words={words} day={day} limit={settings.limit} back={hub} review={review} />
+      case 'coach': return <SentenceCoach words={words} back={hub} configure={() => setSettingsPage('translation')} />
+      case 'notebook': return <Notebook words={words} day={day} back={hub} />
       case 'study': return <StudyHub words={words} day={day} plan={plan} limit={settings.limit}
+        coach={() => setPage('coach')} notebook={() => setPage('notebook')}
         review={review} practice={practice} configure={() => setSettingsPage('study')}
         stats={() => setPage('statistics')} list={() => setPage('list')} />
     }

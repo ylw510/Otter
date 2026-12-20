@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { COMPACT_VIEW, STORAGE_KEYS } from '../../constants'
+import { groupContexts } from '../../contexts'
+import { ContextGroup } from '../components/ContextGroup'
+import { COMPACT_VIEW, GROUP_CONTEXTS, STORAGE_KEYS } from '../../constants'
 import { defaults, ReadingPreferences } from '../readingPreferences'
 import { Icon } from '../../Icon'
 import readingOtter from '../../assets/reading-otter.svg'
@@ -14,26 +16,33 @@ import { WordCard } from '../components/WordCard'
 export function WordList() {
   const [preferences, setPreferences] = useState(defaults)
   const [compact, setCompact] = useState(false)
+  const [grouped, setGrouped] = useState(false)
 
   useEffect(() => {
     void chrome.runtime.sendMessage({ type: 'GET_PREFERENCES' })
       .then(value => { if (value?.speech && value.translationMode) setPreferences(value) }).catch(() => {})
-    void chrome.storage.local.get(COMPACT_VIEW)
-      .then(stored => setCompact(stored[COMPACT_VIEW] === true)).catch(() => {})
+    void chrome.storage.local.get([COMPACT_VIEW, GROUP_CONTEXTS]).then(stored => {
+      setCompact(stored[COMPACT_VIEW] === true)
+      setGrouped(stored[GROUP_CONTEXTS] === true)
+    }).catch(() => {})
   }, [])
 
+  const group = () => {
+    setGrouped(!grouped)
+    void chrome.storage.local.set({ [GROUP_CONTEXTS]: !grouped }).catch(() => {})
+  }
   const toggle = () => {
     setCompact(!compact)
     void chrome.storage.local.set({ [COMPACT_VIEW]: !compact }).catch(() => { /* keep the session view */ })
   }
   return (
     <ReadingPreferences.Provider value={preferences}>
-      <Vocabulary compact={compact} toggle={toggle} />
+      <Vocabulary compact={compact} toggle={toggle} grouped={grouped} group={group} />
     </ReadingPreferences.Provider>
   )
 }
 
-function Vocabulary({ compact, toggle }: { compact: boolean; toggle: () => void }) {
+function Vocabulary({ compact, toggle, grouped, group }: { compact: boolean; toggle: () => void; grouped: boolean; group: () => void }) {
   const [words, setWords] = useState<Word[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -175,7 +184,7 @@ function Vocabulary({ compact, toggle }: { compact: boolean; toggle: () => void 
             <span className="absolute top-1/2 left-3 -translate-y-1/2 text-otter-subtle">
               <Icon name="search" />
             </span>
-            <input type="search" aria-label="搜索词汇" placeholder="搜索单词、释义或原句"
+            <input type="search" aria-label="搜索词汇" placeholder={grouped ? '搜索单词、释义或原句' : '搜索词汇或原句'}
               className="field pr-11 pl-10" value={query} onChange={(e) => setQuery(e.target.value)} />
             <button type="button" onClick={() => setOldestFirst(!oldestFirst)}
               className="absolute top-1/2 right-1.5 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-otter-muted hover:bg-otter-tint hover:text-otter-accent"
@@ -183,11 +192,15 @@ function Vocabulary({ compact, toggle }: { compact: boolean; toggle: () => void 
               <span className={oldestFirst ? '-scale-y-100' : ''}><Icon name="sort" size={17} /></span>
             </button>
           </div>
-          <button type="button" onClick={toggle} aria-label={compact ? '切换到卡片视图' : '切换到紧凑列表'}
+          <button type="button" aria-label="按词汇合并查看语境" title="按词汇合并查看语境" aria-pressed={grouped}
+            onClick={group} className="grid size-10 shrink-0 place-items-center rounded-xl border border-otter-border bg-white text-otter-accent hover:bg-otter-tint aria-pressed:bg-otter-accent aria-pressed:text-white">
+            <Icon name="layers" />
+          </button>
+          {!grouped && <button type="button" onClick={toggle} aria-label={compact ? '切换到卡片视图' : '切换到紧凑列表'}
             title={compact ? '切换到卡片视图' : '切换到紧凑列表'}
             className="grid size-10 shrink-0 place-items-center rounded-xl border border-otter-border bg-white text-otter-accent hover:bg-otter-tint">
             <Icon name={compact ? 'cards' : 'list'} size={19} />
-          </button>
+          </button>}
         </div>
         <div className="mt-2.5 flex justify-between gap-1" role="group" aria-label="按掌握程度筛选">
           {(['all', ...levels] as const).map(level => (
@@ -199,7 +212,11 @@ function Vocabulary({ compact, toggle }: { compact: boolean; toggle: () => void 
           ))}
         </div>
       </div>
-      {results.length ? (
+      {results.length && grouped ? (
+        <ul className="space-y-3 overflow-y-auto px-4 pb-4 [scrollbar-width:thin]">
+          {groupContexts(results).map(group => <ContextGroup key={group.key} group={group} />)}
+        </ul>
+      ) : results.length ? (
         <ul className={`overflow-y-auto [scrollbar-width:thin] ${compact
           ? 'mx-4 mb-4 divide-y divide-otter-border rounded-2xl border border-otter-border bg-white'
           : 'space-y-3 px-4 pb-4'}`}>

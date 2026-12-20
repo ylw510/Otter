@@ -1,6 +1,6 @@
 # <img src="extension/icons/icon48.png" width="36" alt=""> Otter · English reading and writing in Chrome
 
-[中文版](README.md) · [Install](#install) · [Reading and review](#from-reading-to-review) · [Model access and rewriting](#model-access-and-rewriting) · [Backups](#backups-and-recovery) · [Build from source](#build-from-source)
+[中文版](README.md) · [Install](#install) · [Reading and review](#from-reading-to-review) · [Reading analysis](#contexts-and-reading-analysis) · [Model access and rewriting](#model-access-and-rewriting) · [Backups](#backups-and-recovery) · [Build from source](#build-from-source)
 
 Select an English phrase, check its meaning in Simplified Chinese and save it with the sentence you found it in. When you come across another form of the word, hover over its highlight to recall the original sentence and meaning.
 
@@ -37,6 +37,31 @@ Click the Otter toolbar icon to open 我的词汇 (My vocabulary).
   <img src="docs/screenshots/vocabulary.png" width="390" alt="Vocabulary cards for paws and otter with levels, original sentences, encounter counts and sources">
   <img src="docs/screenshots/settings.png" width="390" alt="Settings with on-device translation, English speech and the FSRS daily plan">
 </p>
+
+### Recognize and save expressions
+
+Try selecting only **took** in the sentence below.
+
+> We **took** their help for granted until the kelp disappeared.
+
+![Selecting took reveals the expression take … for granted with its meaning and a separate Save phrase button](docs/screenshots/phrase.png)
+
+- Click 收藏短语 (Save phrase) to keep **take … for granted**, its Chinese gloss, the original sentence and the source. The toolbar’s Save button still saves the selection alone. The speaker plays the phrase as written.
+- With highlights enabled, *take our friendship for granted* will match the saved expression as a whole. During cloze practice enter the entire missing text, including the object.
+- The offline phrase list covers common phrasal verbs, idioms and collocations. It can miss unfamiliar patterns and suggest unintended meanings. In direct mode, click 解释短语 for an explanation in context. This follows your cache and automatic saving preferences and may incur provider charges.
+
+### Contexts and reading analysis
+
+<p align="center">
+  <img src="docs/screenshots/contexts.png" width="390" alt="Three uses of run grouped under one heading with separate mastery levels">
+  <img src="docs/screenshots/reading-level.png" width="390" alt="Reading analysis with a sample CEFR estimate, word counts and key vocabulary">
+</p>
+
+**Compare uses of a word.** Click the layers icon beside Search to group cards by term. Expand a group to compare sentences and sources, edit meanings, change levels or delete individual cards. Search and filters apply before grouping. Each group shows the highest encounter count among matching cards. Every card retains its own review schedule. Click the layers icon again to return to the previous view.
+
+**Preview an article.** Open 阅读 (Reading) on an English web page in a regular window. The panel shows the English word count, estimated time at 180 words per minute, distinct saved terms matched and how many of those are still active. Click 查看重点词汇 to jump to key vocabulary. Expand a term to see it in context or save a suggested word with its sentence. 开始阅读 takes you to the start of the article. Use 重新分析 after a dynamic page finishes loading.
+
+**Interpreting the estimate.** The A1–C2 estimate uses offline vocabulary bands, word frequency and sentence length. The distribution counts occurrences of recognized words. Estimates are withheld below 30 English words or 50% coverage. Long pages are sampled. Layout, names and specialized terms can affect results. [See the method and data sources](docs/architecture.en.md#reading-analysis).
 
 ### Meeting saved words again
 

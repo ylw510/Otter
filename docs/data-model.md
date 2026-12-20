@@ -14,4 +14,6 @@
 - `words` 存储 UUID、词条、原句、释义、解释、来源 URL、站点、标题及毫秒时间戳。索引按 `created_at` 和 `id` 降序排列。
 - `meta` 记录当前词库版本标记。每次成功修改都会更新该标记。
 
+多语境视图和阅读分析沿用第 4 版结构。短语使用 `words.word` 保存标准写法（如 `take … for granted`），`words.sentence` 保留实际原句。分组不会合并 ID 或学习记录。文章报告不写入数据库。
+
 设置、模型密钥和自动备份进度保存在 `chrome.storage.local` 中，不进入数据库。

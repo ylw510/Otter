@@ -134,3 +134,9 @@ dialog .heading {
   .tools button { padding-inline: 6px; gap: 3px; }
 }
 .explanation .phonetic { margin-bottom: 5px; font-size: 13px; color: var(--muted); }
+.phrase .heading { margin: 0 0 3px; font-size: 16px; }
+.phrase-label { background: #eeedff; border-radius: 6px; padding: 1px 6px; font-size: 11px; flex-shrink: 0; }
+.phrase .phrase-explain { margin-left: auto; background: #eeedff; color: var(--accent); padding: 4px 7px; font-size: 12px; }
+.phrase .phrase-explain + .close { margin-left: 0; }
+.phrase-actions { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.phrase-actions button { font-size: 12px; padding: 5px 9px; }

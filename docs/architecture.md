@@ -13,6 +13,19 @@
 2. 内容脚本将词形和原词放入同一棵前缀树，按最长匹配、原词优先的顺序取词。CSS Custom Highlight API 标出的范围与词卡 ID 对应，每页最多 200 处。悬浮命中后只查询当前卡片，关闭自动悬浮翻译仍然可用。词卡在封闭的 Shadow DOM 中渲染。所有读写都会复核高亮设置、站点和无痕状态。
 3. 快捷操作只能改变未掌握卡片的级别或删除该卡，不提交复习自评。修改会通知词库和各标签页更新。遇见次数按文档内的词卡 ID 去重，分批写入 SQLite。计数只刷新词库界面，避免重复扫描网页。
 
+## 词汇分组与短语识别
+
+- [语境分组](../extension/src/contexts.ts) 在搜索、掌握程度筛选和排序之后执行。分组键统一大小写、空格和英文撇号，保留不同拼写和词形。分组顺序跟随首张匹配卡片。该视图不修改数据库。
+- [短语表](../extension/src/phrases.ts) 按首词及其常见变形建立索引。识别使用选区在原句中的位置，优先选择覆盖选区的最长匹配。省略号允许插入 1–5 个英文词，排除标点和部分从句边界。单独选中宾语不会触发外层搭配。
+- [高亮匹配器](../extension/src/content/vocabularyMatcher.ts) 只为已收藏的内置表达式启用对应规则，同长度优先字面匹配。用户文本始终按字面处理。悬浮、遇见次数、原句填空和阅读分析复用同一套匹配逻辑。
+
+## 阅读分析
+
+1. 弹窗向当前普通 HTTP(S) 网页请求正文。内容脚本校验扩展来源，优先取唯一可见的 `article`，其次取 `main`、主区域或正文。跳过编辑区、表单、代码、导航、隐藏元素和扩展界面。最多扫描 30,000 个节点或 100,000 个字符，保留段落边界。
+2. [分析模块](../extension/src/readingLevel.ts) 统计英文词次，先查分级词表，再利用离线词形表回退。一个拼写有多个级别时取最低级。按已识别词次的第 90 百分位估级。平均句长至少 24 词，或已识别词次中有至少 12% 为常用词表之外的 B2 及以上词汇时，上调一级，最高 C2。少于 30 词或覆盖率低于 50% 时不估级。这是阅读提示，未经过官方 CEFR 测评校准。
+3. 已收藏词条按词汇分组，优先标记生词，其次学习中。最多展示 20 个尚未掌握的匹配词，以及 12 个建议预习的词。候选来自未被收藏匹配覆盖的 B2 及以上词汇和非常用 B1 词汇，优先展示文中出现次数较多的词。阅读分析本身不增加遇见次数。
+4. [本机词表](../extension/public/reading/levels.txt) 使用 [cefr-analyzer 0.1.1](https://www.npmjs.com/package/cefr-analyzer/v/0.1.1) 的英文词级数据（[MIT](../extension/public/licenses/cefr-analyzer.txt)）和 [popular-english-words 1.0.2](https://www.npmjs.com/package/popular-english-words/v/1.0.2) 的前 5,000 个常用词（[ISC](../extension/public/licenses/popular-english-words.txt)）。维护时从两份 npm 包中分别提取 `src/vocabulary/dict.ts` 和 `words.js`，运行 `node extension/scripts/prepare-reading.mjs path/to/dict.ts path/to/words.js` 重新生成。常规构建直接使用仓库中的词表。
+
 ## 本地学习流程
 
 1. [排程模块](../extension/src/schedule.ts) 使用随扩展打包的 [ts-fsrs](../extension/public/licenses/ts-fsrs.txt) 实现 FSRS-6，目标记忆保持率为 90%，关闭随机扰动，学习与重新学习步长均为 10 分钟。弹窗预览和数据库写入共用同一套参数。已掌握词汇开启低频复习后，选择「良好」或「简单」保留已掌握状态，选择「困难」或「忘记」则重新加入常规学习。

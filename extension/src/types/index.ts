@@ -3,7 +3,7 @@ import type { Topic } from '../analysis'
 import type { SpeechSettings } from '../utils/speakText'
 
 export type TranslationMode = 'browser' | 'direct'
-export type ContentPreferences = { translationMode: TranslationMode; hoverTranslateEnabled: boolean; speech: SpeechSettings }
+export type ContentPreferences = { theme?: 'light' | 'dark'; bilingualKey?: string; translationMode: TranslationMode; hoverTranslateEnabled: boolean; speech: SpeechSettings }
 
 export type Mastery = 'new' | 'learning' | 'mastered'
 export type SetMasteryRequest = { id: string; mastery: Mastery }
@@ -25,6 +25,8 @@ export type SentenceTask = { text: string; sentence: string }
 export type Feedback = { grammar: string; usage: string; improved: string; reason: string; example: string; translation: string }
 
 export type Word = {
+  book?: string
+  tags?: string[]
   focus?: 'marked' | 'dismissed'
   schedule?: Schedule
   practiced_on?: string
@@ -83,6 +85,7 @@ export type UpdateWordRequest = {
 export type DeleteWordRequest = { id: string }
 
 type MessageType =
+  | 'LIBRARY' | 'LESSON' | 'SNAPSHOT' | 'RELEASE_SNAPSHOT'
   | 'PRONUNCIATION'
   | 'GET_PREFERENCES'
   | 'SAVE_WORD'

@@ -6,9 +6,10 @@ import type {
 export type DatabaseInfo = { count: number; bytes: number; revision: string }
 type Snapshot = DatabaseInfo & { url: string }
 export type ImportMode = 'merge' | 'replace'
-export type ImportResult = { imported: number; skipped: number }
+export type ImportResult = { imported: number; skipped: number; articles?: number }
 
 export type DbCommand =
+  | { type: 'LIBRARY'; payload: import('../reader/library').LibraryRequest }
   | { type: 'SAVE_WORD'; payload: SaveWordRequest }
   | { type: 'UPDATE_WORD'; payload: UpdateWordRequest }
   | { type: 'DELETE_WORD'; payload: DeleteWordRequest }
@@ -29,6 +30,7 @@ export type DbCommand =
   | { type: 'RELEASE'; url: string }
 
 export type DbResults = {
+  LIBRARY: import('../reader/library').LibraryResult
   SAVE_WORD: Word
   UPDATE_WORD: Word
   DELETE_WORD: string

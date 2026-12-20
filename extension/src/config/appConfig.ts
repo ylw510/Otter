@@ -19,7 +19,7 @@ function str(v: unknown): string {
 }
 
 export function contentPreferences(cfg: AppConfig): ContentPreferences {
-  return { speech: cfg.speech, translationMode: cfg.translationMode, hoverTranslateEnabled: cfg.hoverTranslateEnabled }
+  return { ...(cfg.theme ? { theme:cfg.theme } : {}), ...(cfg.bilingualKey ? { bilingualKey: cfg.bilingualKey } : {}), speech: cfg.speech, translationMode: cfg.translationMode, hoverTranslateEnabled: cfg.hoverTranslateEnabled }
 }
 
 export async function loadAppConfig(): Promise<AppConfig> {
@@ -36,6 +36,8 @@ export async function loadAppConfig(): Promise<AppConfig> {
   }
 
   return {
+    theme: r[keys.theme]==='light'?'light':r[keys.theme]==='dark'?'dark':undefined,
+    bilingualKey: /^(?:[AC-Z]|off)$/.test(str(r[keys.bilingualKey])) ? str(r[keys.bilingualKey]) : undefined,
     study: readStudySettings(r[keys.study]),
     speech: readSpeech(r[keys.speech]),
     highlightEnabled: r[keys.highlightEnabled] !== false,
@@ -51,6 +53,7 @@ export async function saveAppConfig(cfg: AppConfig): Promise<void> {
   validateCacheSettings(cfg.cache)
   await chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
   await chrome.storage.local.set({
+    [keys.bilingualKey]: cfg.bilingualKey || 'B',
     [keys.study]: readStudySettings(cfg.study),
     [keys.speech]: readSpeech(cfg.speech),
     [keys.highlightEnabled]: cfg.highlightEnabled,

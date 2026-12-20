@@ -9,7 +9,7 @@ import { SpeakButton } from '../components/SpeakButton'
 type Props = { words: Word[]; day: string; back: () => void }
 type Entry = ReturnType<typeof weakWords>[number]
 
-function Drill({ initial, finish }: { initial: Word[]; finish: () => void }) {
+export function Drill({ initial, finish, origin = '错题本' }: { initial: Word[]; finish: () => void; origin?: string }) {
   const [queue, setQueue] = useState(initial)
   const [index, setIndex] = useState(0)
   const [revealed, setRevealed] = useState(false)
@@ -35,7 +35,7 @@ function Drill({ initial, finish }: { initial: Word[]; finish: () => void }) {
 
   return <section className="space-y-3 px-4 pb-4">
     <div className="page-title">
-      <button type="button" onClick={finish} className="text-otter-accent">‹ 错题本</button>
+      <button type="button" onClick={finish} className="text-otter-accent">‹ {origin}</button>
       <h2>专项练习</h2><span>{Math.min(index + 1, queue.length)}/{queue.length}</span>
     </div>
     {word ? <div className="space-y-4 [overflow-wrap:anywhere]">
@@ -56,7 +56,7 @@ function Drill({ initial, finish }: { initial: Word[]; finish: () => void }) {
     </div> : <div className="panel space-y-4 text-center">
       <h3 className="text-lg font-bold">本轮记住 {queue.length - retry.length} / {queue.length} 张</h3>
       {!!retry.length && <button className="primary w-full" onClick={() => { setQueue(retry); setRetry([]); setIndex(0) }}>再练未记住的 {retry.length} 张</button>}
-      <button className="text-otter-accent" onClick={finish}>返回错题本</button>
+      <button className="text-otter-accent" onClick={finish}>返回{origin}</button>
     </div>}
   </section>
 }

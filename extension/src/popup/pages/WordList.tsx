@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { Organize } from '../components/Organize'
+import { Drill } from './Notebook'
 import { groupContexts } from '../../contexts'
 import { ContextGroup } from '../components/ContextGroup'
 import { COMPACT_VIEW, GROUP_CONTEXTS } from '../../constants'
@@ -27,6 +29,9 @@ type Props = {
 export function WordList({ words, filters, update }: Props) {
   const { query, filter, oldestFirst } = filters
   const [view, setView] = useState<View>('compact')
+  const [book,choose]=useState('')
+  const [tag,mark]=useState('')
+  const [round,start]=useState<Word[]>()
   const grouped = view === 'grouped'
   const compact = view === 'compact'
 
@@ -44,6 +49,7 @@ export function WordList({ words, filters, update }: Props) {
     }).catch(() => { /* Keep the view for this session. */ })
   }
 
+  if (round) return <Drill origin="词库" initial={round} finish={()=>start(undefined)}/>
   if (!words.length) {
     return (
       <section className="flex flex-col items-center px-5 pt-8 pb-10 text-center">
@@ -61,8 +67,8 @@ export function WordList({ words, filters, update }: Props) {
   }
 
   const search = query.trim().toLowerCase()
-  const matches = words.filter(w => (filter === 'all' || w.mastery === filter) &&
-    (!search || [w.word, wordMeaning(w), w.sentence, w.source_title, w.source_site]
+  const matches = words.filter(w => (!book || w.book===book) && (!tag || w.tags?.includes(tag)) && (filter === 'all' || w.mastery === filter) &&
+    (!search || [w.word, wordMeaning(w), w.sentence, w.source_title, w.source_site, w.book, ...w.tags??[]]
       .some(value => value?.toLowerCase().includes(search))))
   const results = oldestFirst ? [...matches].reverse() : matches
 
@@ -73,7 +79,7 @@ export function WordList({ words, filters, update }: Props) {
           <h2 className="flex items-center gap-2 text-lg font-bold">
             我的词库
             <span aria-live="polite" className="rounded-md bg-otter-tint px-2 text-xs/5 font-semibold text-otter-accent">
-              {search || filter !== 'all' ? `${results.length} / ${words.length}` : words.length}
+              {search || tag || book || filter !== 'all' ? `${results.length} / ${words.length}` : words.length}
             </span>
           </h2>
           <label className="relative flex items-center gap-1 py-2 text-xs text-otter-muted hover:text-otter-accent focus-within:ring-2">
@@ -107,6 +113,7 @@ export function WordList({ words, filters, update }: Props) {
             </button>
           ))}
         </div>
+        <div className="pb-2"><Organize words={words} filtered={results} book={book} tag={tag} choose={choose} mark={mark} practice={()=>start(results)}/></div>
       </div>
       {results.length && grouped ? (
         <ul className="space-y-3 overflow-y-auto bg-otter-canvas p-4 [scrollbar-width:thin]">
@@ -125,7 +132,7 @@ export function WordList({ words, filters, update }: Props) {
       ) : (
         <div className="py-12 text-center">
           <p className="font-semibold">没有找到匹配的词汇</p>
-          <button className="mt-2 text-otter-accent hover:underline" onClick={() => update({ ...filters, query: '', filter: 'all' })}>
+          <button className="mt-2 text-otter-accent hover:underline" onClick={() => {choose('');mark('');update({ ...filters, query: '', filter: 'all' })}}>
             {filter === 'all' ? '清空搜索' : '清空筛选'}
           </button>
         </div>

@@ -3,6 +3,8 @@ import type { AppConfig } from '../../config/appConfig'
 import { providers } from '../../config/direct'
 import { titles, type SettingsPage } from '../settingsPages'
 
+import { Appearance } from '../components/Appearance'
+
 export function SettingsMenu({ config, open }: { config: AppConfig; open: (page: SettingsPage) => void }) {
   const { speech, translationMode, direct, study } = config
   const groups = [
@@ -16,11 +18,12 @@ export function SettingsMenu({ config, open }: { config: AppConfig; open: (page:
       ['cache', 'bookmark', 'bg-orange-50 text-orange-700', '自动收藏、解释缓存'],
     ]],
     ['数据与支持', [
-      ['backup', 'database', 'bg-teal-50 text-teal-700', '导出、恢复、自动备份'],
+      ['backup', 'database', 'bg-teal-50 text-teal-700', '导出、恢复、加密同步'],
       ['diagnostics', 'activity', 'bg-slate-100 text-slate-600', '扩展信息、调试信息'],
     ]],
   ] as const
   return <div className="space-y-3.5 p-4">
+    <Appearance/>
     {groups.map(([group, items]) => <section key={group}>
       <h3 className="mb-1.5 text-xs font-semibold text-otter-subtle">{group}</h3>
       <div className="divide-y divide-otter-border overflow-hidden rounded-xl border border-otter-border bg-white">

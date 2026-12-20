@@ -13,7 +13,7 @@
 
 ## Bilingual reading, writing and drills
 
-Bilingual reading starts off and runs only on regular HTTP(S) pages. Browser translation runs locally. Direct mode requests confirmation, then sends one paragraph at a time to your provider according to the active mode. This includes paragraphs that scroll into view, hovered paragraphs or entire paragraphs touched by a selection. The last option can include text outside the selection. Requests omit page URLs and saved vocabulary. Closing the mode stops further requests and clears temporary translations. It cannot recall text already sent.
+In-page bilingual reading starts off and runs only on regular HTTP(S) pages. Browser translation runs locally. Direct mode requests confirmation, then sends one paragraph at a time to your provider according to the active mode. This includes paragraphs that scroll into view, hovered paragraphs or entire paragraphs touched by a selection. The last option can include text outside the selection. Requests omit page URLs and saved vocabulary. Closing the mode stops further requests and clears temporary translations. It cannot recall text already sent.
 
 Clicking AI 批改 sends the target term and your own sentence to the provider. It omits the saved context and source. The extension retains drafts and feedback only for the current exercise. Both sentence feedback and paragraph translations may incur fees and stay out of the explanation cache and card database. Check the provider’s retention policy.
 
@@ -33,7 +33,7 @@ FSRS scheduling, cloze grading and statistics run locally without model requests
 
 ## Reading analysis and phrases
 
-Opening Reading or clicking Reanalyze requests text from the active page in a regular window for local analysis in the popup. This is independent of automatic highlighting. The extension makes no model call for the report and does not persist the article or report. Saving a suggested term adds that term, its sentence and source to the local database and future backups. The grouping preference stays in local settings.
+Opening Reading or clicking Reanalyze requests text from the active page in a regular window for local analysis in the popup or side panel. This is independent of automatic highlighting. The extension makes no model call for the report and discards preview text and results unless you save the article or open the immersive reader. Saving a suggested term adds that term, its sentence and source to the local database and future backups. The grouping preference stays in local settings.
 
 Recognition, built-in glosses and Save phrase use local data. In direct mode, Explain phrase follows the explanation cache, transmission and automatic saving rules. It may send the canonical expression and sentence to your selected provider.
 
@@ -45,6 +45,18 @@ By default, local extension storage caches up to 200 model explanations for reus
 
 The vocabulary database lives in the current browser profile's OPFS. An offscreen document and a dedicated worker manage SQLite. The extension requests `unlimitedStorage` to prevent storage eviction. Removing the extension or profile can still remove its data.
 
-Manual exports and opt-in automatic backups use the browser downloads permission to write SQLite files. Automatic backups use alarms to check for changes. Otter tracks only its recorded download ID. Unencrypted files contain vocabulary, context, meanings, sources and timestamps. Settings and API keys are excluded. Removing the extension leaves downloaded files on disk.
+Manual .db exports and opt-in automatic backups use the browser downloads permission to write SQLite files. Automatic backups use alarms to check for changes. Otter tracks only its recorded download ID. Unencrypted files contain vocabulary, context, meanings, sources, timestamps, labels, study records and saved articles. Settings and API keys are excluded. Removing the extension leaves downloaded files on disk.
 
 The extension ships without analytics SDKs, ad trackers or provider credentials.
+
+## Library and personalized exercises
+
+Both 稍后阅读 and 沉浸阅读 save the page text, title, full source URL and difficulty summary locally. URLs can contain private parameters. The separate reader records sentence position, furthest progress and daily foreground seconds. Removing an article deletes its local reading history. Cards, downloads and remote copies remain. Dictation grading, vocabulary self-assessment and weekly summaries run locally. Playback uses the selected browser voice.
+
+Direct translation in the reader sends paragraphs for translation. Generating questions sends the chosen excerpt (up to 5,000 characters per request). Answers are graded locally. AI stories send the selected words or phrases and difficulty. Provider charges may apply. Regular windows aggregate requests and available token counts by local date, provider and model, retaining the 1,000 most recently updated groups. Usage counters exclude prompts and keys. Private requests skip counting. Usage totals, rates and appearance preferences stay local and outside SQLite snapshots.
+
+## Exports and sync
+
+CSV, Markdown and Anki files are plain text and may contain sentences, sources and labels. Encrypted export protects a full snapshot locally with your passphrase. Lost passphrases cannot be recovered. The working database and scheduled backups remain unencrypted.
+
+Only manual pushes and pulls contact your HTTPS file host. It can see connection metadata, file name, size, access times and any supplied login credentials. Use a separate app password. The encryption passphrase stays on device. Otter does not persist it or the connection credentials. Push reads an existing file first and asks before replacing it with an encrypted local snapshot. Manage access, retention and remote deletion with your storage provider.

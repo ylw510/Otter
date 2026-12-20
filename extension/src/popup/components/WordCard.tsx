@@ -2,6 +2,7 @@ import { phraseSurface } from '../../phrases'
 import { Icon } from '../../Icon'
 import { useContext, useState } from 'react'
 import { splitSummary } from '../../analysis'
+import { Labels } from './Organize'
 import { AnalysisPanel } from '../../AnalysisPanel'
 import { ReadingPreferences } from '../readingPreferences'
 import type { Word } from '../../types'
@@ -195,6 +196,7 @@ export function WordCard({ word, compact }: Props) {
           })}
         </p>
       )}
+      {mode === 'view' && <Labels word={word}/>}
       {mode === 'view' && <div className="mt-2 text-xs">
         <button type="button" className="rounded-lg bg-otter-canvas px-2 py-1.5 text-otter-accent aria-pressed:bg-otter-tint"
           disabled={busy} aria-pressed={word.focus === 'marked'} onClick={async () => {

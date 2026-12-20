@@ -102,7 +102,7 @@ export function analyzeReading(text: string, cards: Word[], index: Map<string, s
   const active = [...saved.values()].filter(term => term.mastery !== 'mastered').sort(byCount)
   const advanced = [...candidates.values()].sort((a, b) => byCount(a, b) || b.band!.localeCompare(a.band!))
   return {
-    total, minutes: Math.ceil(total / 180), saved: saved.size, active: active.length, counts,
+    total, unfamiliar: active.length + candidates.size, minutes: Math.ceil(total / 180), saved: saved.size, active: active.length, counts,
     known, level: estimate(counts, known, total, sentences, rare),
     focus: active.slice(0, 20), advanced: advanced.slice(0, 12),
   }

@@ -187,7 +187,7 @@ function FloatingMenu({ paragraphs, phrase, text, sentence, top, left, above, on
         <button type="button" disabled={busy} onClick={e => { if (e.isTrusted) void handleExplain() }}>
           <Icon name="book" size={16} /> {browser ? '翻译' : '解释'}
         </button>
-        {paragraphs.length > 0 && <button type="button" title="双语对照所选段落 · Alt+Shift+B 关闭" disabled={busy}
+        {paragraphs.length > 0 && <button type="button" title="双语对照所选段落，在阅读中心关闭" disabled={busy}
           onClick={e => { if (e.isTrusted) { translateSelection(paragraphs); onDone() } }}>译段</button>}
         <button type="button" title="复制选区" aria-label="复制选区"
           onClick={e => { if (e.isTrusted) void copy() }}>

@@ -12,7 +12,7 @@ const outDir = process.env.EXTENSION_OUT_DIR?.trim() || 'dist'
 export default defineConfig({
   build: {
     outDir, emptyOutDir: true,
-    rollupOptions: { input: { database: 'src/db/offscreen.html' } },
+    rollupOptions: { input: { sidepanel: 'src/popup/panel.html', database: 'src/db/offscreen.html' } },
   },
   worker: { format: 'es' },
   optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },

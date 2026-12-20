@@ -18,3 +18,10 @@ Run `npm run lint`, `npm test` and `npm run build` here. Load the build and chec
 - Test full, hover and selected paragraphs, new page content and Alt+Shift+B on a page with hidden text, code and editable fields. Verify highlights and original text after closing. Declining direct mode must send no paragraph request.
 - Test setup, failed feedback, retry and card changes in AI 造句. Verify that only the term and draft reach the provider.
 - Miss a review or cloze item. Check notebook filters, manual flags, dismissal and re-entry. Complete a drill and retry the misses. Verify unchanged daily progress and scheduling, then check history after backup restore.
+
+## 0.2.0 acceptance checks
+
+1. Open the side panel on an English article. Switch tabs, verify analysis and save the same URL twice. Expect a single item. Play and shadow sentences in a separate tab, change the type size and select a sentence halfway through a long article. Reopen and check the sentence number and first utterance. Advance one sentence and scroll to the bottom to verify completion in the library.
+2. Drill one article’s cards. Filter by book and tag and export CSV, Markdown and Anki. Check dictation, self-assessment, weekly summaries and dark mode.
+3. Use a test model for stories, reading questions and missing usage. Cancel direct translation consent and verify no translation request leaves the browser.
+4. In a temporary profile, check old database migration, encrypted round trips, wrong passphrases and remote revision conflicts. Back up before replacing. See the [submission checklist](../docs/store.en.md).

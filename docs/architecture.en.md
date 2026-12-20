@@ -51,3 +51,17 @@ The [notebook](../extension/src/weakWords.ts) combines review misses, incorrect 
 Writes update a revision token in the same transaction. Automatic backup compares that token with the last successfully downloaded snapshot. Changes during a download remain eligible for the next backup.
 
 The backup tab passes a temporary file Blob URL to the offscreen document. A read-only in-memory connection checks the application ID, version, schema and integrity. Bound statements copy only known columns in one transaction. Replacement verifies the live revision again to avoid overwriting changes after confirmation.
+
+## Reading center, side panel and reader tab
+
+The popup and `panel.html` share App and its four navigation items. Chrome commands open the popup, side panel or `#library`. The current-page view listens for tab activation and completed loads and ignores stale replies. Saving an article puts only its ID in the new tab’s `#reader=` fragment. Text comes from SQLite.
+
+The [reader](../extension/src/reader/Reader.tsx) uses Intl.Segmenter within paragraphs, the inflection matcher and browser speech synthesis. Playback and resume use sentence indices. The timer and focus and visibility events trigger progress writes. Translations and questions stay in the current view. Article cards match by source URL. Both article and category filters reuse notebook drills.
+
+[Exercises](../extension/src/popup/pages/Exercises.tsx) grade dictation locally and sample the bundled levels for self-assessment. Stories and questions use the direct model through `LESSON`. [Weekly reports](../extension/src/popup/pages/Reports.tsx) compare consecutive seven-day windows. [Usage aggregation](../extension/src/background/usage.ts) serializes local writes and counts responses missing token totals separately.
+
+## Encrypted snapshots
+
+The [Web Crypto module](../extension/src/db/encrypted.ts) derives an AES-256-GCM key with PBKDF2-SHA256 at 600,000 iterations. The file holds `OTTER01` (also authenticated as additional data), a random 16-byte salt, random 12-byte IV, ciphertext and authentication tag, up to 128 MiB total. SQLite validation follows decryption. Extension pages release temporary Blob URLs after use.
+
+Push reads and decrypts an existing file first. A 404 permits creation with `If-None-Match: *`. Overwriting requires confirmation and a strong ETag for `If-Match`. On conflict, pull again before choosing how to proceed. Preconditions cover the interval between that read and write. There is no automatic reconciliation or deletion propagation.

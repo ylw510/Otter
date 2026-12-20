@@ -1,4 +1,6 @@
 import { useContext, useEffect, useState } from 'react'
+import { SaveStory, Shelf } from '../../reader/Shelf'
+import type { Word } from '../../types'
 import type { ReadingMode } from '../../content/bilingual'
 import { ReadingPreferences } from '../readingPreferences'
 import { Icon } from '../../Icon'
@@ -26,7 +28,7 @@ async function currentArticle() {
   const { text, ...source } = article
   const report = analyzeReading(text, words, index, lexicon)
   if (!report.total) throw new Error('未找到英文正文。请等文章加载完成后再试。')
-  return { ...report, source, tabId: tab.id }
+  return { ...report, text, source, tabId: tab.id }
 }
 
 type Report = Awaited<ReturnType<typeof currentArticle>>
@@ -71,7 +73,7 @@ function Term({ term, source, onSaved }: { term: FocusTerm; source: Report['sour
 const colors = ['bg-teal-500', 'bg-cyan-500', 'bg-blue-500', 'bg-indigo-500', 'bg-violet-500', 'bg-fuchsia-500']
 
 function ParallelControls({ report }: { report: Report }) {
-  const { translationMode } = useContext(ReadingPreferences)
+  const { translationMode,bilingualKey } = useContext(ReadingPreferences)
   const [mode, setMode] = useState(report.source.mode)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -95,7 +97,7 @@ function ParallelControls({ report }: { report: Report }) {
   return <section className="mb-3 space-y-2">
     <div className="flex items-center justify-between">
       <h3 className="font-semibold">双语对照</h3>
-      <span className="text-[11px] text-otter-muted">{translationMode === 'direct' ? '模型直连 · 可能收费' : '本机翻译'} · Alt+Shift+B</span>
+      <span className="text-[11px] text-otter-muted">{translationMode === 'direct' ? '模型直连 · 可能收费' : '本机翻译'}{bilingualKey!=='off' && ' · Alt+Shift+'+(bilingualKey||'B')}</span>
     </div>
     <div className="flex gap-1 rounded-xl bg-otter-canvas p-1" role="group" aria-label="双语对照">
       {([['off', '原文'], ['all', '全文双语'], ['hover', '悬浮译段']] as const).map(([id, label]) =>
@@ -114,8 +116,8 @@ function Overview({ report }: { report: Report }) {
   const [failed, setFailed] = useState(false)
   async function start() {
     const ok = await chrome.tabs.sendMessage(tabId, { type: 'OTTER_START_READING', url: source.source_url }).catch(() => false)
-    if (ok) window.close()
-    else setFailed(true)
+    if (!ok) setFailed(true)
+    else if (!location.pathname.endsWith('panel.html')) window.close()
   }
   return <>
     <section className="space-y-3 rounded-2xl bg-otter-tint p-3.5">
@@ -139,9 +141,11 @@ function Overview({ report }: { report: Report }) {
           </div>)}
       </dl>
       {source.truncated && <p className="text-xs text-amber-800">文章较长，仅分析了前段内容。</p>}
-      <button type="button" className="primary flex w-full items-center justify-center gap-1" onClick={start}>
-        开始阅读<span className="rotate-180"><Icon name="back" size={16} /></span>
+      <button type="button" className="flex w-full items-center justify-center gap-1 text-xs text-otter-accent" onClick={start}>
+        定位网页原文<span className="rotate-180"><Icon name="back" size={16} /></span>
       </button>
+      <SaveStory story={{ url: source.source_url, title: source.source_title || report.text.slice(0,80), site: source.source_site,
+        level: level ?? '', total, unfamiliar: report.unfamiliar, text: report.text, truncated: source.truncated }}/>
       {failed && <p role="alert" className="text-xs text-otter-danger">网页已变化，请重新分析。</p>}
     </section>
     <details className="group border-b border-otter-border pb-2.5 text-xs">
@@ -167,18 +171,42 @@ function Overview({ report }: { report: Report }) {
   </>
 }
 
-export function Reading() {
+export function Reading({ words }: { words: Word[] }) {
+  const [shelf,show] = useState(location.hash === '#library')
+  return <section className="px-4 pb-4 [overflow-wrap:anywhere]">
+    <div className="page-title"><h2>阅读中心</h2>
+      <div className="flex gap-1">
+        <button className="chip" aria-pressed={!shelf} onClick={()=>show(false)}>当前网页</button>
+        <button className="chip" aria-pressed={shelf} onClick={()=>show(true)}>阅读库</button>
+      </div>
+    </div>
+    {shelf ? <Shelf words={words}/> : <CurrentPage/>}
+  </section>
+}
+
+function CurrentPage() {
   const [report, setReport] = useState<Report>()
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
   useEffect(() => {
     let active = true
     void currentArticle().then(result => {
-      if (active) setReport(result)
+      if (active) {setReport(result);setError('')}
     }).catch(e => {
-      if (active) setError(e instanceof Error ? e.message : '暂时无法分析当前网页')
+      if (active) {setReport(undefined);setError(e instanceof Error ? e.message : '暂时无法分析当前网页')}
     })
-    return () => { active = false }
+    const update = () => {
+      active = false
+      setReport(undefined)
+      setError('')
+      setRevision(v => v + 1)
+    }
+    const navigate = (_id: number, change: { status?: string }, tab: chrome.tabs.Tab) => {
+      if (tab.active && change.status === 'complete') update()
+    }
+    chrome.tabs.onUpdated?.addListener(navigate)
+    chrome.tabs.onActivated?.addListener(update)
+    return () => { active = false; chrome.tabs.onActivated?.removeListener(update); chrome.tabs.onUpdated?.removeListener(navigate) }
   }, [revision])
   function onSaved() {
     // Keep the expanded example in place and ignore late replies after a refresh.
@@ -186,9 +214,9 @@ export function Reading() {
       ? { ...current, saved: current.saved + 1, active: current.active + 1 } : current)
   }
   return (
-    <section className="px-4 pb-4 [overflow-wrap:anywhere]">
-      <div className="page-title">
-        <h2 className="text-lg font-bold">阅读分析</h2>
+    <section>
+      <div className="mb-2 flex justify-between">
+        <h2 className="font-bold">阅读分析</h2>
         <button type="button" className="flex items-center gap-1 text-xs text-otter-accent" disabled={!error && !report}
           onClick={() => { setReport(undefined); setError(''); setRevision(n => n + 1) }}>
           <Icon name="review" size={14} />重新分析
@@ -196,8 +224,8 @@ export function Reading() {
       </div>
       {error ? <p className="panel text-otter-muted" role="alert">{error}</p> : !report
         ? <p role="status" className="text-otter-muted">正在本机分析正文…</p> : <>
-          <ParallelControls report={report} />
-          <Overview report={report} />
+          <ParallelControls key={report.source.source_url+report.tabId} report={report} />
+          <Overview key={report.source.source_url+report.tabId} report={report} />
           <div id="reading-terms" />
           {report.focus.length > 0 && <section className="border-b border-otter-border pt-3">
             <div className="mb-1 flex items-center justify-between">

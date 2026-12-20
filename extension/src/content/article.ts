@@ -50,7 +50,7 @@ export function initArticle() {
   if (!/^https?:$/.test(location.protocol) || chrome.extension?.inIncognitoContext) return
   initBilingual()
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-    if (sender.id !== chrome.runtime.id || sender.url !== chrome.runtime.getURL('src/popup/index.html')) return
+    if (sender.id !== chrome.runtime.id || !['index','panel'].some(name=> sender.url?.split('#')[0] === chrome.runtime.getURL('src/popup/'+name+'.html'))) return
     if (msg?.type === 'OTTER_BILINGUAL') {
       if (msg.url !== location.href) return reply({ error: '网页已变化，请重新分析' })
       return reply(setReadingMode(msg.mode, msg.translationMode))

@@ -91,3 +91,14 @@ it('validates the daily quota and keeps study preferences private', async () => 
     expect(contentPreferences(cfg)).not.toHaveProperty('study')
   }
 })
+
+it('lets the user remap or disable the bilingual shortcut', async()=>{
+  storage()
+  const cfg=await loadAppConfig()
+  cfg.bilingualKey='K'
+  await saveAppConfig(cfg)
+  expect(contentPreferences(await loadAppConfig()).bilingualKey).toBe('K')
+  cfg.bilingualKey='off'
+  await saveAppConfig(cfg)
+  expect(contentPreferences(await loadAppConfig()).bilingualKey).toBe('off')
+})

@@ -274,6 +274,8 @@ npm run lint:extension
 npm run pack:extension
 ```
 
+CI runs on Ubuntu only. After packaging with the default paths, run `python3 scripts/verify-extension-zip.py` from the repository root to repeat the CI check. It uses the Python 3 standard library to verify CRCs, manifest version and required assets, then compare the ZIP with `build/extension/` file by file.
+
 The ZIP is written to `build/releases/otter-extension.zip`. Alternatively, run `npm ci` and `npm run build` inside `extension/` to build into `extension/dist/`.
 
 On Linux and macOS, run `./otter-extension.sh help` for options such as `./otter-extension.sh pack -o ~/Downloads` or `./otter-extension.sh pack -o /mnt/hgfs/Share --no-zip`.

@@ -23,6 +23,12 @@ Inflection matching uses a bundled index. Hovering over a highlight reads a sing
 
 FSRS scheduling, cloze grading and statistics run locally without model requests. Typed answers stay in the exercise UI. Only the card ID, local date and pass/fail result are submitted. Backups include card schedules, practice dates, priority flags and daily rating and cloze records. Deleting a card removes its local study history. Previously exported backups retain their data. Daily limits and refresher preferences live in local settings.
 
+## Reading analysis and phrases
+
+Opening Reading or clicking Reanalyze requests text from the active page in a regular window for local analysis in the popup. This is independent of automatic highlighting. The extension makes no model call for the report and does not persist the article or report. Saving a suggested term adds that term, its sentence and source to the local database and future backups. The grouping preference stays in local settings.
+
+Recognition, built-in glosses and Save phrase use local data. In direct mode, Explain phrase follows the explanation cache, transmission and automatic saving rules. It may send the canonical expression and sentence to your selected provider.
+
 ## Storage and downloads
 
 By default, clicking Explain in a regular window saves the selection, sentence, explanation, page title and source URL to the local vocabulary database on success, including cache hits. Hover previews skip automatic saving. Turn off 解释后自动收藏 under 设置 → 模型直连 to opt out. Clearing the cache leaves saved vocabulary intact.

@@ -1,3 +1,4 @@
+import { phraseSurface } from '../../phrases'
 import { Icon } from '../../Icon'
 import { useContext, useState } from 'react'
 import { splitSummary } from '../../analysis'
@@ -32,6 +33,7 @@ export function WordCard({ word, compact }: Props) {
   const [showAll, setShowAll] = useState(false)
   const date = new Date(word.created_at)
   const sentence = word.sentence
+  const surface = phraseSurface(word.word, sentence)
   const meaning = wordMeaning(word)
   const summary = splitSummary(meaning)
   const long = summary.meaning.length > 85 || summary.meaning.split('\n').length > 3
@@ -181,7 +183,7 @@ export function WordCard({ word, compact }: Props) {
       )}
       {sentence && sentence.trim() !== word.word.trim() && (
         <p className="mt-2.5 border-l-2 border-indigo-200 pl-2.5 leading-relaxed text-otter-muted">
-          <Sentence text={sentence} term={word.word} />
+          <Sentence text={sentence} term={surface} />
           <SpeakButton text={sentence} sentence />
         </p>
       )}
@@ -197,7 +199,7 @@ export function WordCard({ word, compact }: Props) {
         <span className="shrink-0" title="每张词卡在同一页面内最多记录一次">遇见 {word.encounters} 次</span>
         {word.source_url ? (
           <a
-            href={appendReturnHighlightUrl(word.source_url, word.word)}
+            href={appendReturnHighlightUrl(word.source_url, surface)}
             target="_blank"
             rel="noreferrer"
             title={word.source_title || word.source_url}

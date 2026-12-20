@@ -14,4 +14,6 @@ SQLite WASM uses the logical OPFS path `/otter.db`. Export a standard, standalon
 - `words` stores UUIDs, words, sentences, translations, explanations, source URLs, sites, titles and millisecond timestamps. An index orders rows by descending `created_at` and `id`.
 - `meta` stores a revision token updated on every successful change.
 
+Context groups and article analysis retain the v4 schema. Phrase cards store the canonical expression (such as `take … for granted`) in `words.word` and the actual sentence in `words.sentence`. Grouping preserves separate IDs and study histories. Article reports are never written to SQLite.
+
 Preferences, model credentials and backup progress live separately in `chrome.storage.local`.

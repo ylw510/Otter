@@ -1,3 +1,4 @@
+import { phraseEntry } from '../phrases'
 import type { HighlightTerm } from '../types'
 
 type Level = HighlightTerm['mastery']
@@ -31,7 +32,19 @@ export function vocabularyMatcher(terms: HighlightTerm[]) {
     node.hit.ids.push(id)
     if (mastery === 'new') node.hit.level = mastery
   }
+  const patterns = new Map<string, Map<RegExp, Hit>>()
   for (const { word, id, mastery, forms } of terms) {
+    const entry = phraseEntry(word)
+    if (entry) {
+      for (const head of entry.heads) {
+        const group = patterns.get(head) ?? new Map<RegExp, Hit>()
+        const hit = group.get(entry.pattern) ?? { ids: [], level: mastery, exact: false }
+        hit.ids.push(id)
+        if (mastery === 'new') hit.level = mastery
+        group.set(entry.pattern, hit)
+        patterns.set(head, group)
+      }
+    }
     add(word, id, mastery, true)
     for (const form of forms ?? []) add(form, id, mastery, false)
   }
@@ -41,16 +54,24 @@ export function vocabularyMatcher(terms: HighlightTerm[]) {
     const cursor = new RegExp(tokens)
     let first
     while ((first = cursor.exec(text))) {
-      let node = root.next.get(key(first[0]))
-      if (!node) continue
+      const head = key(first[0])
+      let node = root.next.get(head)
       const resume = cursor.lastIndex
-      let best = node.hit ? { ...node.hit, end: resume } : undefined
-      while (node.next.size) {
+      let best = node?.hit ? { ...node.hit, end: resume } : undefined
+      while (node?.next.size) {
         const next = cursor.exec(text)
         if (!next) break
         node = node.next.get(key(next[0]))
         if (!node) break
         if (node.hit) best = { ...node.hit, end: cursor.lastIndex }
+      }
+      // A saved expression may span an object. A literal hit wins ties.
+      const candidates = patterns.get(head)
+      if (candidates) for (const [pattern, hit] of candidates) {
+        pattern.lastIndex = first.index
+        if (pattern.test(text) && pattern.lastIndex > (best?.end ?? resume)) {
+          best = { ...hit, end: pattern.lastIndex }
+        }
       }
       cursor.lastIndex = best?.end ?? resume
       if (best) yield { start: first.index, ...best }

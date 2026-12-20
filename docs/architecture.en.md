@@ -13,6 +13,19 @@
 2. Content scripts put terms and variants in a token trie. Longer matches win, with exact matches breaking ties. The CSS Custom Highlight API paints up to 200 ranges per document. Each range maps to card IDs. A hover fetches one card at a time and renders it in a closed shadow root, even if hover translation is off. Each reading request checks highlight settings, site exclusions and private browsing status.
 3. Quick actions can change the level of an active card or remove it without submitting a review. These changes refresh vocabulary and page highlights. Visible encounters are deduplicated by card ID per document and batched in SQLite. Count changes refresh the vocabulary UI without triggering another page scan.
 
+## Context grouping and phrase matching
+
+- [Context grouping](../extension/src/contexts.ts) runs after search, filtering and sorting. Keys normalize case, whitespace and apostrophes. Distinct spellings and inflections stay separate. Group order follows the first matching card. Grouping performs no database writes.
+- The [phrase list](../extension/src/phrases.ts) indexes expressions by their first word and its inflections. Selection offsets disambiguate repeated words. The longest expression covering the selection wins. An ellipsis allows one to five English words between fixed parts, stopping at punctuation and common clause boundaries. Selecting only the object does not suggest the enclosing expression.
+- The [matcher](../extension/src/content/vocabularyMatcher.ts) activates patterns for saved entries in the built-in list only. Literal matches win ties. User text is always literal. Highlights, hover, encounters, cloze and reading analysis share matching rules.
+
+## Reading analysis
+
+1. The popup requests text from the active HTTP(S) page in a regular window. The content script verifies the sender and prefers a single visible article, then the main region or body. It skips editors, forms, code, navigation, hidden elements and extension controls. Paragraphs stay separate. Scanning stops at 30,000 nodes or 100,000 characters.
+2. The [analysis module](../extension/src/readingLevel.ts) counts English tokens, resolving exact spellings before inflections. For multiple levels per spelling it uses the lowest. The estimate starts at the 90th percentile of recognized tokens. It rises by one band, capped at C2, if mean sentence length reaches 24 words or if B2+ words outside the common list account for at least 12% of recognized tokens. Below 30 words or 50% coverage no estimate is shown. This heuristic has no official CEFR calibration.
+3. Matched saved terms are grouped, with New taking precedence over Learning. The panel lists up to 20 active terms and 12 suggested words. Suggestions include B2+ and less common B1 vocabulary outside saved matches, ordered by occurrence count. Analysis does not increment encounters.
+4. The [bundled list](../extension/public/reading/levels.txt) combines English levels from [cefr-analyzer 0.1.1](https://www.npmjs.com/package/cefr-analyzer/v/0.1.1) ([MIT](../extension/public/licenses/cefr-analyzer.txt)) and the first 5,000 words from [popular-english-words 1.0.2](https://www.npmjs.com/package/popular-english-words/v/1.0.2) ([ISC](../extension/public/licenses/popular-english-words.txt)). For maintenance, extract `src/vocabulary/dict.ts` and `words.js` from the respective npm packages and run `node extension/scripts/prepare-reading.mjs path/to/dict.ts path/to/words.js`. Normal builds use the checked-in list.
+
 ## Local study flow
 
 1. The [scheduler](../extension/src/schedule.ts) bundles [ts-fsrs](../extension/public/licenses/ts-fsrs.txt) for FSRS-6 with 90% target retention, fuzz disabled and a single 10-minute step for learning and relearning. The popup preview and database share these parameters. Optional refresher reviews keep Mastered on Good or Easy. Hard or Again returns the card to regular study.

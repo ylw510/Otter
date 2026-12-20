@@ -16,4 +16,5 @@ export const STORAGE_KEYS = {
 
 export const EXPLANATION_CACHE = `${APP_SLUG}_explanations`
 
+export const GROUP_CONTEXTS = `${APP_SLUG}_groupContexts`
 export const COMPACT_VIEW = `${APP_SLUG}_compactView`

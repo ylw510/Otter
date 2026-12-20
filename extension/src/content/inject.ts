@@ -1,3 +1,4 @@
+import { initArticle } from './article'
 import { initVocabularyHighlight } from './vocabularyHighlight'
 import { initPreferences } from './translation'
 import { initHoverExplain } from './hoverExplain'
@@ -11,3 +12,4 @@ const resetHover = initHoverExplain()
 initPreferences(resetHover)
 initReturnHighlight()
 initVocabularyHighlight()
+initArticle()

@@ -76,3 +76,18 @@ it('defaults to local highlights and stores exceptions without sending them to t
   expect(loaded).toMatchObject({ highlightEnabled: false, excludedHosts: ['example.org'] })
   expect(contentPreferences(loaded)).not.toHaveProperty('excludedHosts')
 })
+
+it('validates the daily quota and keeps study preferences private', async () => {
+  storage({ [STORAGE_KEYS.study]: { limit: -1, reviewMastered: 'yes' } })
+  const cfg = await loadAppConfig()
+  expect(cfg.study).toEqual({ limit: 10, reviewMastered: false })
+  for (const limit of [NaN, 0, 1.5, 101]) {
+    await expect(saveAppConfig({ ...cfg, study: { limit, reviewMastered: true } })).rejects.toThrow('每日数量')
+  }
+  for (const limit of [1, 100]) {
+    cfg.study = { limit, reviewMastered: true }
+    await saveAppConfig(cfg)
+    expect((await loadAppConfig()).study).toEqual(cfg.study)
+    expect(contentPreferences(cfg)).not.toHaveProperty('study')
+  }
+})

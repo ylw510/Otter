@@ -21,6 +21,8 @@ Highlights are enabled by default on regular HTTP and HTTPS pages. Content scrip
 
 Inflection matching uses a bundled index. Hovering over a highlight reads a single local card’s definition, original sentence, source site, save date and learning state without contacting a model. IPA comes from the offline dictionary. The set of cards already counted in a document stays in memory. Only the cumulative count is stored. Otter keeps no encounter URLs, page text or timestamps for individual visits. Database backups include mastery levels, last review dates and counts.
 
+FSRS scheduling, cloze grading and statistics run locally without model requests. Typed answers stay in the exercise UI. Only the card ID, local date and pass/fail result are submitted. Backups include card schedules, practice dates, priority flags and daily rating and cloze records. Deleting a card removes its local study history. Previously exported backups retain their data. Daily limits and refresher preferences live in local settings.
+
 ## Storage and downloads
 
 By default, clicking Explain in a regular window saves the selection, sentence, explanation, page title and source URL to the local vocabulary database on success, including cache hits. Hover previews skip automatic saving. Turn off 解释后自动收藏 under 设置 → 模型直连 to opt out. Clearing the cache leaves saved vocabulary intact.

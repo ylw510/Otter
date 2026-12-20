@@ -35,7 +35,7 @@ Click the Otter toolbar icon to open 我的词汇 (My vocabulary).
 
 <p align="center">
   <img src="docs/screenshots/vocabulary.png" width="390" alt="Vocabulary cards for paws and otter with levels, original sentences, encounter counts and sources">
-  <img src="docs/screenshots/settings.png" width="390" alt="Settings with on-device translation selected, hover translation enabled and the backup link below">
+  <img src="docs/screenshots/settings.png" width="390" alt="Settings with on-device translation, English speech and the FSRS daily plan">
 </p>
 
 ### Meeting saved words again
@@ -51,12 +51,28 @@ Save `drift apart` from the example above. On a page where the extension is acti
 - **Track encounters.** Each matching card gains one encounter when a highlight first enters the viewport. Multiple occurrences, inflections, scrolling and redraws count once per document. Reloading or opening a new page starts a new visit. Counts appear in the hover card and vocabulary list. Mastered cards keep their counts and stop accumulating encounters.
 - **Choose where it runs.** The 高亮已收藏词汇 switch and site exclusions control matching, saved cards and counts together. Private windows skip these features. Hovering over a highlight reads local data without a model request, even when hover translation is off.
 
-### Reading highlights and daily review
+### Reading highlights and mastery
 
 - **Read.** On regular web pages, orange marks new terms and blue marks terms in progress. Matching ignores case and handles phrases across inline formatting. Otter limits highlights to 200 per page and skips code and editable fields. Disable highlighting globally or on the current site under Settings, then save.
 - **Track progress.** Select 生词 (New), 学习中 (Learning) or 已掌握 (Mastered) on each card. Filter below the search field. Cards for different contexts have independent levels. New takes precedence over Learning. Highlighting stops once all cards for the term are mastered.
-- **Review.** Click 今日复习 beside My vocabulary. Recall the meaning from the term and sentence, then select 显示释义 to reveal it. 不认识 (Forgot), 模糊 (Unsure) and 认识 (Know) set the level to New, Learning and Mastered respectively. Each rating saves immediately.
-- Review up to 10 cards per local calendar day. Unreviewed cards come first, then the least recently reviewed. Mastered cards leave the queue. You can change levels manually at any time without recording a review.
+
+### Spaced repetition, cloze practice and statistics
+
+Open 今日复习 (Review) or 原句填空 (Cloze) from the vocabulary list. Scheduling, grading and statistics run locally without a model key.
+
+<p align="center">
+  <img src="docs/screenshots/fsrs.png" width="31%" alt="Four FSRS ratings and estimated intervals for drift apart">
+  <img src="docs/screenshots/cloze.png" width="31%" alt="The original sentence with initial letters for drift apart">
+  <img src="docs/screenshots/statistics.png" width="31%" alt="Sample streak, mastery distribution, weekly activity and frequently seen terms">
+</p>
+
+**Review.** Recall the meaning from the term and sentence, then click 显示释义. Each button previews the next interval. Choose 忘记 (Again) if you forgot the answer, 困难 (Hard) if recall took effort, 良好 (Good) for normal recall or 简单 (Easy) for effortless recall. FSRS saves each rating immediately and schedules the next review using that card’s history. Again sets the card to New. Successful recall moves active cards to Learning. You can mark a card Mastered manually without recording a rating.
+
+**Cloze.** Supply the word or phrase as it appeared in the sentence. For a saved card *run* in *They ran home*, enter *ran*. Listen to the sentence or reveal the initials for a hint. Grading ignores case, extra spaces and straight versus curly apostrophes. A miss shows the answer, first difference and source link if available. It marks the card New and gives it review priority. Cloze results are separate from FSRS ratings. Otter skips mastered cards, sentences without context and ambiguous inflections.
+
+**Daily plan.** Set the daily limit in 设置 → 学习计划 · FSRS and click 保存设置. Each mode has its own allowance of 10 cards per local day by default, adjustable from 1 to 100. Reviews prioritize missed cloze items, then scheduled cards that are due, then new cards. Same-day repeats use no extra slots. Missed cards that need a new slot wait until tomorrow if the limit is reached. Mastered cards leave the queue by default. Optional refresher reviews wait at least 30 days after the last rating or initial save.
+
+**Statistics.** Click 统计 for the current streak and mastery distribution. Switch between 7 and 30 days and select a bar for daily counts. Self-reported recall includes Hard, Good and Easy out of all ratings, including repeats. Cloze accuracy uses submitted answers only. Either activity counts toward the streak. The five most frequently encountered unmastered terms use lifetime counts, taking the highest count across contexts for each term.
 
 ## Model access and rewriting
 
@@ -110,7 +126,7 @@ Otter stores vocabulary in SQLite WASM on the current browser profile’s privat
 - Otter checks for changes when you enable automatic backups, at browser startup and hourly while Chrome is running. Each profile rotates through `otter-1.db` to `otter-7.db` under its own `Otter/auto-xxxxxxxx/` folder. Manual exports are separate.
 - Confirm the download if prompted. The backup page shows the latest successful backup time and filename.
 - Files include words, meanings, sentences and source URLs. They are unencrypted and exclude your API key. Keep a copy on another trusted device. Restore only databases exported by Otter. Failed imports leave your current vocabulary intact.
-- Export a backup before upgrading. Otter upgrades v1 and v2 SQLite databases on first use and accepts both backup formats. Existing cards start at zero encounters. V1 cards start as New and v2 cards retain levels and review dates. Restoring a v3 backup with counts requires a version supporting v3.
+- **Export a backup before upgrading.** Otter upgrades v1–v3 SQLite databases to v4 and accepts earlier backups. Existing levels, last review dates and encounter counts carry over. FSRS scheduling and statistics start with new activity. A v4 backup includes study records and needs a compatible extension to restore. Deleting a card removes its study history.
 
 </details>
 

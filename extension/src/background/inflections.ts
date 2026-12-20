@@ -29,13 +29,19 @@ export function variants(word: string, index: Map<string, string[]>) {
   })
 }
 
+export function inflectionIndex() {
+  return loading ??= loadIndex().catch(error => {
+    loading = undefined
+    throw error
+  })
+}
+
 export async function withForms(terms: HighlightTerm[]) {
   if (!terms.length) return terms
   try {
-    const index = await (loading ??= loadIndex())
+    const index = await inflectionIndex()
     return terms.map(term => ({ ...term, forms: variants(term.word, index) }))
   } catch {
-    loading = undefined
     return terms // Exact matches still work if a dictionary is missing.
   }
 }

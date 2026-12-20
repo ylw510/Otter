@@ -1,3 +1,4 @@
+import type { Card, Grade } from 'ts-fsrs'
 import type { Topic } from '../analysis'
 import type { SpeechSettings } from '../utils/speakText'
 
@@ -5,7 +6,12 @@ export type TranslationMode = 'browser' | 'direct'
 export type ContentPreferences = { translationMode: TranslationMode; hoverTranslateEnabled: boolean; speech: SpeechSettings }
 
 export type Mastery = 'new' | 'learning' | 'mastered'
-export type SetMasteryRequest = { id: string; mastery: Mastery; review?: boolean }
+export type SetMasteryRequest = { id: string; mastery: Mastery }
+export type Schedule = Omit<Card, 'due' | 'last_review'> & { due: number; last_review: number }
+export type StudySettings = { limit: number; reviewMastered: boolean }
+export type ReviewRequest = { id: string; day: string; grade: Grade; reps: number }
+export type PracticeRequest = { id: string; day: string; correct: boolean }
+export type Activity = { day: string; ratings: number; remembered: number; attempts: number; correct: number }
 export type HighlightTerm = { id: string; forms?: string[]; word: string; mastery: Exclude<Mastery, 'mastered'> }
 
 export type HighlightCard = Pick<Word, 'id' | 'word' | 'sentence' | 'source_site' | 'created_at' | 'mastery' | 'encounters'> & {
@@ -14,6 +20,9 @@ export type HighlightCard = Pick<Word, 'id' | 'word' | 'sentence' | 'source_site
 export type HighlightAction = { id: string; action: 'remove' | Mastery }
 
 export type Word = {
+  schedule?: Schedule
+  practiced_on?: string
+  priority?: boolean
   encounters: number
   mastery: Mastery
   reviewed_on?: string
@@ -81,6 +90,9 @@ type MessageType =
   | 'CHANGE_HIGHLIGHT'
   | 'RECORD_ENCOUNTERS'
   | 'SET_MASTERY'
+  | 'RATE_REVIEW'
+  | 'CHECK_PRACTICE'
+  | 'GET_ACTIVITY'
 
 export type Message<T = unknown> = {
   type: MessageType

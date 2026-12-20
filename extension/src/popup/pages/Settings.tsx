@@ -209,6 +209,21 @@ export function Settings() {
         </label>
         <p className="text-xs text-otter-muted">优先使用本机语音，实际口音取决于系统。部分语音可能联网。</p>
       </section>
+      <section className="panel space-y-3">
+        <h3 className="text-sm font-semibold">学习计划 · FSRS</h3>
+        <label className="flex items-center justify-between gap-2">每日数量
+          <input type="number" min="1" max="100" step="1" aria-label="每日数量"
+            className="field w-20 py-1.5" value={Number.isNaN(config.study.limit) ? '' : config.study.limit}
+            onChange={e => change({ study: { ...config.study, limit: e.target.valueAsNumber } })} />
+        </label>
+        <p className="text-xs leading-relaxed text-otter-muted">复习和填空各 1–100 张。同一张卡当天到期重练不重复占用名额。</p>
+        <label className="flex cursor-pointer items-center gap-2">
+          <input type="checkbox" className="accent-otter-accent" checked={config.study.reviewMastered}
+            onChange={e => change({ study: { ...config.study, reviewMastered: e.target.checked } })} />
+          低频复习已掌握词汇
+        </label>
+        <p className="text-xs text-otter-muted">至少间隔 30 天，按最近复习或收藏时间计算。</p>
+      </section>
       <Toggle label="高亮已收藏词汇"
         description="橙色为生词，蓝色为学习中。自动匹配常见词形，悬浮查看本地词卡。进入视野时每页计一次，已掌握后停止高亮和计数。"
         checked={config.highlightEnabled} onChange={highlightEnabled => change({ highlightEnabled })} />

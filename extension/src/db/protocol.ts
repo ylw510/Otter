@@ -1,4 +1,7 @@
-import type { HighlightAction, HighlightCard, HighlightTerm, SetMasteryRequest, DeleteWordRequest, SaveWordRequest, UpdateWordRequest, Word } from '../types'
+import type {
+  Activity, DeleteWordRequest, HighlightAction, HighlightCard, HighlightTerm, PracticeRequest, ReviewRequest,
+  SaveWordRequest, SetMasteryRequest, StudySettings, UpdateWordRequest, Word,
+} from '../types'
 
 export type DatabaseInfo = { count: number; bytes: number; revision: string }
 type Snapshot = DatabaseInfo & { url: string }
@@ -15,6 +18,9 @@ export type DbCommand =
   | { type: 'CHANGE_HIGHLIGHT'; payload: HighlightAction }
   | { type: 'RECORD_ENCOUNTERS'; ids: string[] }
   | { type: 'GET_WORDS' }
+  | { type: 'RATE_REVIEW'; payload: ReviewRequest; settings: StudySettings }
+  | { type: 'CHECK_PRACTICE'; payload: PracticeRequest; settings: StudySettings }
+  | { type: 'GET_ACTIVITY' }
   | { type: 'INFO' }
   | { type: 'EXPORT' }
   | { type: 'IMPORT'; mode: ImportMode; url: string; revision: string }
@@ -25,6 +31,9 @@ export type DbResults = {
   UPDATE_WORD: Word
   DELETE_WORD: string
   GET_WORDS: Word[]
+  RATE_REVIEW: Word
+  CHECK_PRACTICE: Word
+  GET_ACTIVITY: Activity[]
   SET_MASTERY: Word
   GET_HIGHLIGHTS: HighlightTerm[]
   GET_HIGHLIGHT_CARD: HighlightCard

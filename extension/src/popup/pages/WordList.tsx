@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { COMPACT_VIEW } from '../../constants'
+import { COMPACT_VIEW, STORAGE_KEYS } from '../../constants'
 import { defaults, ReadingPreferences } from '../readingPreferences'
 import { Icon } from '../../Icon'
 import readingOtter from '../../assets/reading-otter.svg'
 import { wordMeaning } from '../../utils/wordMeaning'
-import { dailyReview, levelNames, levels, localDay } from '../../learning'
+import { defaultStudy, readStudySettings, dailyReview, levelNames, levels, localDay } from '../../learning'
+import { Practice } from './Practice'
 import { DailyReview } from './DailyReview'
 import type { Mastery, Word } from '../../types'
 import { getWords } from '../../utils/storage'
@@ -39,26 +40,39 @@ function Vocabulary({ compact, toggle }: { compact: boolean; toggle: () => void 
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Mastery | 'all'>('all')
-  const [reviewing, setReviewing] = useState(false)
-  const [day, setDay] = useState(() => localDay())
+  const [page, setPage] = useState<'list' | 'review' | 'practice'>('list')
+  const [now, setNow] = useState(Date.now)
+  const day = localDay(new Date(now))
+  const [settings, setSettings] = useState(defaultStudy)
   const [oldestFirst, setOldestFirst] = useState(false)
 
-  const plan = useMemo(() => dailyReview(words, day), [words, day])
+  const plan = useMemo(() => dailyReview(words, now, settings), [words, now, settings])
 
   useEffect(() => {
-    const update = () => setDay(localDay())
-    const timer = window.setInterval(update, 30_000)
+    void chrome.storage.local.get(STORAGE_KEYS.study)
+      .then(data => setSettings(readStudySettings(data[STORAGE_KEYS.study]))).catch(() => {})
+  }, [])
+
+  // Keep the visible prompt stable while answering. Wake up at the next
+  // due time when the queue is empty, and reset both modes at midnight.
+  const nextDue = plan.nextDue
+  useEffect(() => {
+    const midnight = new Date(now)
+    midnight.setHours(24, 0, 0, 0)
+    const wakeAt = Math.min(midnight.getTime(), nextDue > now ? nextDue : Infinity)
+    const update = () => setNow(Date.now())
+    const timer = window.setTimeout(update, Math.max(1, wakeAt - Date.now()))
     window.addEventListener('focus', update)
     return () => {
-      clearInterval(timer)
+      clearTimeout(timer)
       window.removeEventListener('focus', update)
     }
-  }, [])
+  }, [now, nextDue])
 
   const reload = useCallback(async () => {
     try {
       setWords(await getWords())
-      setDay(localDay())
+      setNow(Date.now())
       setError('')
     } catch (e) {
       setError(e instanceof Error ? e.message : '读取词库失败')
@@ -123,7 +137,10 @@ function Vocabulary({ compact, toggle }: { compact: boolean; toggle: () => void 
     )
   }
 
-  if (reviewing) return <DailyReview key={day} plan={plan} onBack={() => setReviewing(false)} />
+  if (page === 'review') return <DailyReview key={day} day={day} now={now} plan={plan}
+    onBack={() => { setNow(Date.now()); setPage('list') }} practice={() => setPage('practice')} />
+  if (page === 'practice') return <Practice key={day} words={words} day={day} limit={settings.limit}
+    back={() => { setNow(Date.now()); setPage('list') }} review={() => { setNow(Date.now()); setPage('review') }} />
 
   const search = query.trim().toLowerCase()
   const matches = words.filter(w => (filter === 'all' || w.mastery === filter) &&
@@ -134,18 +151,24 @@ function Vocabulary({ compact, toggle }: { compact: boolean; toggle: () => void 
   return (
     <section className="flex max-h-[524px] flex-col">
       <div className="px-4 pt-4 pb-3">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-y-2">
           <h2 className="flex items-center gap-2 text-lg font-bold">
             我的词汇
             <span aria-live="polite" className="rounded-full bg-otter-tint px-2 text-xs/5 font-semibold text-otter-accent">
               {search || filter !== 'all' ? `${results.length} / ${words.length}` : words.length}
             </span>
           </h2>
-          <button type="button" onClick={() => setReviewing(true)}
-            className="flex items-center gap-1.5 rounded-lg bg-otter-tint px-2.5 py-2 text-xs font-semibold text-otter-accent hover:bg-indigo-100">
-            <Icon name={plan.next ? 'review' : 'check'} size={16} />
-            今日复习 <span>{plan.done}/{plan.total}</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button type="button" onClick={() => { setNow(Date.now()); setPage('practice') }}
+              className="rounded-lg border border-otter-border bg-white px-2 py-2 text-xs font-semibold text-otter-accent hover:bg-otter-tint">
+              原句填空
+            </button>
+            <button type="button" onClick={() => { setNow(Date.now()); setPage('review') }}
+              className="flex items-center gap-1 rounded-lg bg-otter-tint px-2 py-2 text-xs font-semibold text-otter-accent hover:bg-indigo-100">
+              <span className="max-[360px]:hidden"><Icon name={plan.next ? 'review' : 'check'} size={15} /></span>
+              今日复习 <span>{plan.next && plan.done === plan.total ? '重练' : `${plan.done}/${plan.total}`}</span>
+            </button>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">

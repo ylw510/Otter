@@ -30,9 +30,9 @@ class OtterTest {
             db.save(a)
             db.save(b)
             db.save(b)
-            assertEquals(listOf(b, a), db.list())
-            db.remove(b)
-            assertEquals(listOf(a), db.list())
+            assertEquals(listOf(a, b), db.pending().values.toList())
+            db.acknowledge(db.pending().filterValues { it == b }.keys.toList())
+            assertEquals(listOf(a), db.pending().values.toList())
         }
     }
 

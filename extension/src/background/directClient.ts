@@ -84,16 +84,20 @@ const instructions: Record<Topic, string> = {
 }
 
 export function createDirectClient(config: DirectConfig, incognito=false) {
-  const cfg={ ...config, incognito }
+  return createTutor((system, input) => complete({ ...config, incognito }, system, input))
+}
+
+// The Android host supplies a native transport. Credentials never enter the reader.
+export function createTutor(ask: (system: string, input: Record<string, string>) => Promise<string>) {
   return {
     async lesson(task: Lesson) {
       const { system, input } = lessonPrompt(task)
-      const result = await complete(cfg,system,input)
+      const result = await ask(system, input)
       return task.kind === 'quiz' ? { questions: questions(result) } : { story: result }
     },
     async paragraph(text: string) {
       if (typeof text !== 'string') throw new Error('无效的段落')
-      const translation = await complete(cfg,
+      const translation = await ask(
         'Translate the English text faithfully into Simplified Chinese. Preserve names, numbers and terminology. Return only the translation in plain text.',
         { text })
       return { translation }
@@ -103,7 +107,7 @@ export function createDirectClient(config: DirectConfig, incognito=false) {
           typeof sentence !== 'string' || !/[a-z]/i.test(sentence) || sentence.length > 1000) {
         throw new Error('请选择词汇并输入 1–1000 字符的英文句子')
       }
-      const reply = await complete(cfg,
+      const reply = await ask(
         'You are an English writing tutor. The target word or phrase is text and the learner wrote sentence. ' +
         'Check grammar and whether the target is used naturally, allowing inflection and split phrases. Explicitly flag a missing target. ' +
         'Preserve intent and use the target in the improved sentence. Do not invent issues. ' +
@@ -129,12 +133,12 @@ export function createDirectClient(config: DirectConfig, incognito=false) {
       const input = modelInput(request)
       if (topic !== undefined) {
         if (!Object.hasOwn(instructions, topic)) throw new Error('未知的解析项目')
-        const explanation = await complete(cfg,
+        const explanation = await ask(
           '结合原句、前后文判断语境。优先使用指定领域 domain，domainHint 仅作参考。仅用简洁中文和必要的英文回答以下一项。使用纯文本，不加标题或 Markdown。' +
           instructions[topic], input)
         return { explanation }
       }
-      const reply = await complete(cfg,
+      const reply = await ask(
         '用简体中文解释 text 在 sentence 中的确切含义。先识别领域、词性、修饰对象、搭配和指代，再结合前后文消歧。' +
         'domain 是用户指定领域，优先采用。domainHint、标题和站点只作线索，不能压过正文。术语按该领域的自然中文表达。' +
         '多义词要根据修饰对象区分技术比喻和字面义。例如 library 在 SDK 讨论中可指软件库，在借阅场景中则指图书馆。' +
@@ -147,7 +151,7 @@ export function createDirectClient(config: DirectConfig, incognito=false) {
     },
     async rewrite({ text, styles = DEFAULT_STYLES }: RewriteRequest) {
       const requested = DEFAULT_STYLES.filter(style => styles.includes(style))
-      const result = await complete(cfg,
+      const result = await ask(
         rewritePrompt + 'Required keys: ' + requested.join(', '),
         { text })
       let values

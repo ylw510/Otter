@@ -41,7 +41,9 @@ export async function unseal(data: ArrayBuffer, password: string) {
   }
 }
 
-export function remoteFile(address: string, username: string, secret: string) {
+export type BackupRequest = (url: URL, options: RequestInit & { headers: Headers; method: string; body?: Blob }) => Promise<Response>
+
+export function remoteFile(address: string, username: string, secret: string, transport: BackupRequest = fetch) {
   const url = new URL(address)
   if (
     url.protocol !== 'https:' ||
@@ -64,7 +66,7 @@ export function remoteFile(address: string, username: string, secret: string) {
   function send(method: string, body?: Blob, condition?: Record<string, string>) {
     const all = new Headers(headers)
     for (const [key, value] of Object.entries(condition ?? {})) all.set(key, value)
-    return fetch(url, {
+    return transport(url, {
       method,
       body,
       headers: all,

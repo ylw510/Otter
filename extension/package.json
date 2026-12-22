@@ -8,13 +8,15 @@
     "prebuild": "node scripts/build-phonetics.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:mobile": "node scripts/build-phonetics.mjs && tsc -p tsconfig.mobile.json && vite build --config vite.mobile.ts",
     "build:shared": "node scripts/shared-artifacts.mjs",
     "pack:shared": "node scripts/shared-artifacts.mjs --zip",
     "pack": "npm run build && node scripts/pack-zip.mjs",
     "icons": "node scripts/generate-extension-icons.mjs",
     "lint": "eslint .",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:mobile": "npm run build:mobile && node mobile/check.cjs"
   },
   "dependencies": {
     "@sqlite.org/sqlite-wasm": "3.55.0-build1",
@@ -36,6 +38,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.5.0",
+    "playwright": "1.58.2",
     "sharp": "^0.34.5",
     "tailwindcss": "^4.2.4",
     "typescript": "~6.0.2",

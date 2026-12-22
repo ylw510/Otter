@@ -11,10 +11,11 @@ android {
         applicationId = "io.github.ylw510.otter"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.2.0"
+        versionCode = 4
+        versionName = "0.3.0"
     }
     sourceSets["main"].assets.srcDir("../../shared/prompts")
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/learning"))
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -36,3 +37,14 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
 }
+
+val buildLearning by tasks.registering(Exec::class) {
+    workingDir("../../extension")
+    commandLine(if (System.getProperty("os.name").startsWith("Windows")) "npm.cmd" else "npm", "run", "build:mobile")
+    inputs.files(fileTree("../../extension") {
+        include("src/**", "mobile/**", "scripts/**", "public/**", "icons/**", "*.json", "vite.mobile.ts")
+        exclude("public/phonetics/**")
+    }, fileTree("../../shared/prompts"))
+    outputs.dir(layout.buildDirectory.dir("generated/learning"))
+}
+tasks.named("preBuild") { dependsOn(buildLearning) }

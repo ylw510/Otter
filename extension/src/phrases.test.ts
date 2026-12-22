@@ -4,6 +4,7 @@ import { vocabularyMatcher } from './content/vocabularyMatcher'
 import { questionFor } from './cloze'
 
 it.each([
+  ['They went all out to welcome us.', 'out', 'go all out'],
   ['She took his help for granted.', 'took', 'take … for granted'],
   ['They take their clean water for granted.', 'granted', 'take … for granted'],
   ['We looked it up.', 'up', 'look … up'],

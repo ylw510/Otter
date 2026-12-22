@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ComponentType } from 'react'
 import { Exercises } from './pages/Exercises'
 import { Reader } from '../reader/Reader'
 import { Icon } from '../Icon'
@@ -31,7 +31,11 @@ export function App() {
   return location.hash === '#backup' ? <Backup /> : <Popup />
 }
 
-function Popup() {
+export function Popup({ MobileSettings, MobileReading, exit }: {
+  MobileSettings?: ComponentType<{ close: () => void }>
+  MobileReading?: ComponentType<{ words: import('../types').Word[] }>
+  exit?: () => void
+}) {
   const [page, setPage] = useState<Page>(location.hash === '#library' ? 'reading' : 'list')
   const [windowId, setWindowId] = useState<number>()
   useEffect(() => {
@@ -47,6 +51,7 @@ function Popup() {
   const review = () => setPage('review')
   const practice = () => setPage('practice')
 
+  if (settingsPage && MobileSettings) return <MobileSettings close={() => setSettingsPage(undefined)} />
   if (settingsPage) return (
     <Settings initial={settingsPage} close={() => setSettingsPage(undefined)} saved={config => {
       study.setPreferences(contentPreferences(config))
@@ -55,7 +60,7 @@ function Popup() {
   )
 
   function content() {
-    if (page === 'reading') return <Reading words={words} />
+    if (page === 'reading') return MobileReading ? <MobileReading words={words} /> : <Reading words={words} />
     if (loading) return <p role="status" className="py-16 text-center text-otter-muted">正在读取词汇…</p>
     if (error) return (
       <section className="space-y-3 p-4 text-center">
@@ -82,6 +87,7 @@ function Popup() {
     <ReadingPreferences.Provider value={study.preferences}>
       <div className="popup">
         <header className="topbar gap-2">
+          {exit && <button type="button" className="p-2 text-otter-accent" onClick={exit}>‹ 助手</button>}
           <h1 className="mr-auto flex items-center gap-2 text-xl font-bold tracking-tight">
             <img src={mascot} width="26" height="26" alt="" />Otter
           </h1>

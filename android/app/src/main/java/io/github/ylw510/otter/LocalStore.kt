@@ -40,6 +40,7 @@ class SettingsStore(context: Context) {
         val encrypted = cipher.doFinal(config.key.toByteArray())
         check(prefs.edit().putString("provider", config.provider.name)
             .putString("base", config.base).putString("model", config.model)
+            .putString("profile", java.util.UUID.randomUUID().toString())
             .putString("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
             .putString("token", Base64.encodeToString(encrypted, Base64.NO_WRAP)).commit())
     }
@@ -62,14 +63,19 @@ class SettingsStore(context: Context) {
 
 data class Word(val text: String, val sentence: String, val explanation: String)
 
-class Vocabulary(context: Context) : SQLiteOpenHelper(context, "vocabulary.db", null, 1) {
+class Vocabulary(context: Context) : SQLiteOpenHelper(context, "vocabulary.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE words (
-            id INTEGER PRIMARY KEY, word TEXT NOT NULL, sentence TEXT NOT NULL,
+            id INTEGER PRIMARY KEY AUTOINCREMENT, word TEXT NOT NULL, sentence TEXT NOT NULL,
             explanation TEXT NOT NULL, UNIQUE(word, sentence))""")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        db.execSQL("ALTER TABLE words RENAME TO old_words")
+        onCreate(db)
+        db.execSQL("INSERT INTO words SELECT * FROM old_words")
+        db.execSQL("DROP TABLE old_words")
+    }
 
     fun save(word: Word) {
         val values = ContentValues().apply {
@@ -80,15 +86,20 @@ class Vocabulary(context: Context) : SQLiteOpenHelper(context, "vocabulary.db", 
         check(writableDatabase.insertWithOnConflict("words", null, values, SQLiteDatabase.CONFLICT_REPLACE) != -1L)
     }
 
-    fun remove(word: Word) {
-        writableDatabase.delete("words", "word=? AND sentence=?", arrayOf(word.text, word.sentence))
+    // IDs must never be reused. An X capture can arrive between read and acknowledgement.
+    fun pending(): Map<Long, Word> = readableDatabase.rawQuery(
+        "SELECT id,word,sentence,explanation FROM words ORDER BY id LIMIT 64", null
+    ).use { cursor ->
+        buildMap {
+            while (cursor.moveToNext()) {
+                put(cursor.getLong(0), Word(cursor.getString(1), cursor.getString(2), cursor.getString(3)))
+            }
+        }
     }
 
-    fun list(): List<Word> = readableDatabase.rawQuery(
-        "SELECT word,sentence,explanation FROM words ORDER BY id DESC", null
-    ).use { cursor ->
-        buildList {
-            while (cursor.moveToNext()) add(Word(cursor.getString(0), cursor.getString(1), cursor.getString(2)))
-        }
+    fun acknowledge(ids: List<Long>) {
+        require(ids.size in 1..64)
+        val params = ids.joinToString(",") { "?" }
+        writableDatabase.delete("words", "id IN ($params)", ids.map(Long::toString).toTypedArray())
     }
 }

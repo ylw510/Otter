@@ -13,7 +13,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Page(val title: String) { Write("助手"), Book("生词本"), Settings("设置"), Overlay("X 划词悬浮窗") }
+enum class Page(val title: String) { Write("助手"), Settings("设置"), Overlay("X 划词悬浮窗") }
 
 val englishToken = Regex("[a-zA-Z]+(?:['’-][a-zA-Z]+)*")
 
@@ -39,6 +39,8 @@ class Assistant(app: Application) : AndroidViewModel(app) {
     private val storage = SettingsStore(app)
     private val client = ModelClient(app)
     private val db = Vocabulary(app)
+    private val learning = LearningStore(app)
+    private var profile = ""
     private var request: Job? = null
     var initialized = false
         private set
@@ -58,7 +60,9 @@ class Assistant(app: Application) : AndroidViewModel(app) {
         private set
     var settingsError by mutableStateOf("")
         private set
-    var words by mutableStateOf(emptyList<Word>())
+    var saved by mutableStateOf<Word?>(null)
+        private set
+    var cached by mutableStateOf(false)
         private set
     var bookError by mutableStateOf("")
         private set
@@ -66,6 +70,7 @@ class Assistant(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             try {
+                profile = learning.profile.orEmpty()
                 config = withContext(Dispatchers.IO) { storage.load() }
             } catch (_: Exception) {
                 settingsError = "本机密钥读取失败，请重新配置"
@@ -90,12 +95,13 @@ class Assistant(app: Application) : AndroidViewModel(app) {
         busy = false
         answers = emptyList()
         error = ""
+        saved = null
+        bookError = ""
         draft = next
     }
 
     fun open(next: Page) {
         page = next
-        if (next == Page.Book) updateBook()
     }
 
     fun saveSettings(next: Config?) {
@@ -107,6 +113,7 @@ class Assistant(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.IO) {
                     if (next == null) storage.clear() else storage.save(next)
                 }
+                profile = learning.profile.orEmpty()
                 config = next ?: Config()
                 edit(draft)
                 open(Page.Write)
@@ -132,13 +139,25 @@ class Assistant(app: Application) : AndroidViewModel(app) {
             return
         }
         val current = config
+        val previous = answers.isNotEmpty()
+        val identity = profile
+        cached = false
         busy = true
         error = ""
         answers = emptyList()
         request = viewModelScope.launch {
             try {
-                answers = withContext(Dispatchers.IO) { client.request(current, query) }
-                if (query.lookup) updateBook()
+                val cache = learning.cache()
+                val hit = withContext(Dispatchers.IO) {
+                    if (query.lookup && !previous) cache.get(identity, query) else null
+                }
+                cached = hit != null
+                answers = if (hit != null) listOf(hit) else withContext(Dispatchers.IO) {
+                    client.request(current, query).also {
+                        if (query.lookup) runCatching { cache.put(identity, query, it.first()) }
+                    }
+                }
+                if (query.lookup && learning.autoSave) saveWord(Word(query.text, query.sentence, answers.first()))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ModelError) {
@@ -152,17 +171,16 @@ class Assistant(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun updateBook(save: Word? = null, remove: Word? = null) {
+    fun saveWord(word: Word) {
         viewModelScope.launch {
             try {
-                words = withContext(Dispatchers.IO) {
-                    save?.let(db::save)
-                    remove?.let(db::remove)
-                    db.list()
-                }
+                withContext(Dispatchers.IO) { db.save(word) }
+                saved = word
                 bookError = ""
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
-                bookError = "生词本操作失败，请重试"
+                bookError = "收藏失败，请重试"
             }
         }
     }

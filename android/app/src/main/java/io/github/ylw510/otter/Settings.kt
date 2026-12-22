@@ -1,14 +1,9 @@
 package io.github.ylw510.otter
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -56,45 +51,5 @@ fun Settings(vm: Assistant) {
         if (vm.config.key.isNotEmpty() || vm.settingsError.isNotBlank()) {
             TextButton({ vm.saveSettings(null) }, enabled = vm.ready) { Text("清除本机模型配置", color = palette.error) }
         }
-    }
-}
-
-@Composable
-fun Book(vm: Assistant) {
-    var filter by remember { mutableStateOf("") }
-    var deleting by remember { mutableStateOf<Word?>(null) }
-    val matches = remember(vm.words, filter) {
-        vm.words.filter { word ->
-            listOf(word.text, word.sentence, word.explanation).any { it.contains(filter.trim(), true) }
-        }
-    }
-    LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item {
-            Text("生词本  ·  ${vm.words.size}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        }
-        item { Field(filter, "搜索收藏", "单词、原句或中文释义") { filter = it } }
-        if (vm.bookError.isNotEmpty()) item { Problem(vm.bookError) }
-        if (matches.isEmpty()) item {
-            Hint(if (vm.words.isEmpty()) "在「语境查词」里点收藏，就能在这里复习单词和原句。" else "没有找到相关词条")
-        }
-        items(matches) { word ->
-            Surface(shape = tile, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(word.text, Modifier.weight(1f), fontWeight = FontWeight.Bold, color = palette.primary)
-                        IconButton({ deleting = word }) { Icon(Icons.Default.Delete, "删除收藏") }
-                    }
-                    if (word.sentence.isNotEmpty()) Hint(word.sentence)
-                    SelectionContainer { Text(word.explanation) }
-                }
-            }
-        }
-    }
-    deleting?.let { word ->
-        AlertDialog(onDismissRequest = { deleting = null }, title = { Text("删除这条收藏？") },
-            text = { Text(word.text, maxLines = 3) },
-            confirmButton = { TextButton({ vm.updateBook(remove = word); deleting = null }) { Text("删除") } },
-            dismissButton = { TextButton({ deleting = null }) { Text("取消") } })
     }
 }

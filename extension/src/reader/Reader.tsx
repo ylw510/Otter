@@ -1,3 +1,6 @@
+import { tappedTerm } from './touch'
+import type { PhraseMatch } from '../phrases'
+import { mobile } from '../platform'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { ReadingPreferences } from '../popup/readingPreferences'
 import { useStudy } from '../popup/useStudy'
@@ -39,7 +42,7 @@ export function Reader({ id }: { id: string }) {
 
 type Translation = '英文' | '双语' | '点译'
 type Line = { text: string; index: number }
-type LookupItem = { text: string; sentence: string; meaning?: string; index: number }
+type LookupItem = { phrase?: PhraseMatch; text: string; sentence: string; meaning?: string; index: number }
 
 function nearbyLines(paragraphs: Line[][], index: number): Passage {
   const n = paragraphs.findIndex(p => p.some(l => l.index === index))
@@ -154,7 +157,8 @@ function Page({ story, words }: { story: Story; words: Word[] }) {
       clearInterval(timer)
       cleanup.abort()
       persist()
-      window.speechSynthesis?.cancel()
+      if (mobile) mobile.stop()
+      else window.speechSynthesis?.cancel()
     }
   }, [story])
   useEffect(() => {
@@ -243,7 +247,8 @@ function Page({ story, words }: { story: Story; words: Word[] }) {
     return () => {
       clearTimeout(timer)
       cancelled = true
-      window.speechSynthesis?.cancel()
+      if (mobile) mobile.stop()
+      else window.speechSynthesis?.cancel()
     }
   }, [playing, seek, rate, speech, lines, hidden, loop, pause, go, finish])
   function jump(i: number) {
@@ -251,16 +256,32 @@ function Page({ story, words }: { story: Story; words: Word[] }) {
     seekTo((v) => v + 1)
     if (!hidden) centerSentence(i)
   }
-  function selection(e: MouseEvent) {
+  const selection = useCallback((container: Element) => {
     const range = window.getSelection()
     const text = range?.toString().trim()
-    if (!range?.rangeCount || !text || text.length > 240 || !e.currentTarget.contains(range.anchorNode)) return
+    if (!range?.rangeCount || !text || text.length > 240 || !container.contains(range.anchorNode)) return
     const line = range.getRangeAt(0).startContainer.parentElement?.closest<HTMLElement>('[data-line]')
     if (!line || !line.contains(range.getRangeAt(0).startContainer)) return
     play(false)
     const index = Number(line.dataset.line)
     show({ text, index, sentence: lines[index].text.trim() })
-  }
+  }, [lines])
+  useEffect(() => {
+    if (!mobile || hidden) return
+    let timer = 0
+    const changed = () => {
+      clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        const body = document.querySelector('.prose-body')
+        if (body) selection(body)
+      }, 240)
+    }
+    document.addEventListener('selectionchange', changed)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('selectionchange', changed)
+    }
+  }, [selection, hidden])
   const original = useMemo(
     () =>
       paragraphs.map((p) =>
@@ -275,6 +296,7 @@ function Page({ story, words }: { story: Story; words: Word[] }) {
                 key={hit.start}
                 tabIndex={0}
                 data-level={word.mastery}
+                data-word-id={mobile ? hit.ids.join(' ') : undefined}
                 onMouseEnter={() => show({ text: word.word, index: line.index, meaning: wordMeaning(word), sentence: line.text.trim() })}
                 onFocus={() => show({ text: word.word, index: line.index, meaning: wordMeaning(word), sentence: line.text.trim() })}
               >
@@ -288,6 +310,26 @@ function Page({ story, words }: { story: Story; words: Word[] }) {
       ),
     [paragraphs, match, cards],
   )
+  const seen = useRef(new Set<string>())
+  useEffect(() => {
+    if (!mobile || hidden) return
+    const observer = new IntersectionObserver(entries => {
+      const ids = new Set<string>()
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        for (const id of entry.target.getAttribute('data-word-id')?.split(' ') ?? []) {
+          if (!seen.current.has(id)) {
+            seen.current.add(id)
+            ids.add(id)
+          }
+        }
+      }
+      if (ids.size) void chrome.runtime.sendMessage({ type: 'RECORD_ENCOUNTERS', ids: [...ids] })
+        .then(result => { if (result?.error) report(result.error) })
+    })
+    document.querySelectorAll('mark[data-word-id]').forEach(node => observer.observe(node))
+    return () => observer.disconnect()
+  }, [hidden, original])
   return (
     <main className="reader" data-paper={paper}>
       <header className="reader-nav">
@@ -376,7 +418,7 @@ function Page({ story, words }: { story: Story; words: Word[] }) {
             className="prose-body"
             lang="en"
             style={{ fontSize: size, lineHeight: spacing }}
-            onMouseUp={selection}
+            onMouseUp={e => selection(e.currentTarget)}
           >
             {paragraphs.map((p, j) => (
               <div className="passage" key={j}>
@@ -387,8 +429,12 @@ function Page({ story, words }: { story: Story; words: Word[] }) {
                       id={'line-' + index}
                       data-line={index}
                       className={playing && current === index ? 'speaking' : ''}
-                      onClick={() => {
+                      onClick={(event: MouseEvent<HTMLSpanElement>) => {
                         if (!window.getSelection()?.toString()) {
+                          if (mobile && !playing && !(event.target as Element).closest('mark')) {
+                            const hit = tappedTerm(event.currentTarget, event.clientX, event.clientY)
+                            if (hit) show({ ...hit, index, sentence: lines[index].text.trim() })
+                          }
                           go(index)
                           seekTo((v) => v + 1)
                         }
@@ -493,6 +539,7 @@ function Lookup({
   story: Story
   close: () => void
 }) {
+  const { phrase } = item
   const prefs = useContext(ReadingPreferences)
   const { translationMode, speech } = prefs
   const [scope, setScope] = useState<Evidence>()
@@ -500,9 +547,9 @@ function Lookup({
   const [meaning, set] = useState(item.meaning)
   const [message, notify] = useState('')
   const [busy, wait] = useState(false)
-  async function store(value?: string) {
+  async function store(value?: string, preserveExisting = false) {
     await saveWord({ word: item.text, sentence: item.sentence.trim(), source_url: story.url,
-      source_title: story.title, source_site: story.site, explanation: value })
+      source_title: story.title, source_site: story.site, explanation: value, preserveExisting })
     set(value)
     notify('已收藏')
   }
@@ -525,6 +572,7 @@ function Lookup({
         setPreview(false)
         set(response.explanation)
         notify('')
+        if (mobile?.autoSave()) await store(response.explanation, true)
       }
     } catch (e) {
       notify((e as Error).message)
@@ -538,6 +586,16 @@ function Lookup({
         ✕
       </button>
       <strong className="text-lg">{item.text}</strong>
+      {phrase && <div className="my-2">
+        <b>{phrase.term}</b> · {phrase.meaning}
+        <button className="chip" onClick={async () => {
+          try {
+            await saveWord({ word: phrase.term, sentence: item.sentence, explanation: phrase.meaning,
+              source_url: story.url, source_site: story.site, source_title: story.title, preserveExisting: true })
+            notify('短语已收藏')
+          } catch (e) { notify((e as Error).message) }
+        }}>收藏短语</button>
+      </div>}
       {scope && translationMode === 'direct' ?
         <Explanation text={item.text} sentence={item.sentence} page={page} prefs={prefs}
           scope={scope} initial={{ explanation: meaning ?? '', saved: message === '已收藏' || undefined }}

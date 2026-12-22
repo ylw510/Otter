@@ -91,4 +91,40 @@ class ModelClientTest {
         assertEquals(listOf("local/chat"), client.models(custom))
         assertThrows(IllegalArgumentException::class.java) { client.models(custom.copy(key = "")) }
     }
+
+    @Test fun tutorReturnsOnlyTextAndCountsUsageLocally() {
+        val stub = Stub(config.endpoint(), 200, """{"choices":[{"message":{"content":"岸边"}}],
+            "usage":{"prompt_tokens":11,"completion_tokens":2,"private":"hidden"},"debug":"private"}""")
+        val client = ModelClient(RuntimeEnvironment.getApplication()) { stub }
+        val input = JSONObject().put("text", "bank").put("sentence", "A river bank.")
+        val reply = client.complete(config, "explain", input)
+        assertEquals("岸边", reply.getString("content"))
+        val rows = ModelUsage(RuntimeEnvironment.getApplication()).rows()
+        assertEquals(11, org.json.JSONArray(rows).getJSONObject(0).getInt("input"))
+        assertFalse(rows.contains(config.key))
+        assertFalse(rows.contains("bank"))
+        assertFalse(reply.has("usage"))
+        assertFalse(reply.toString().contains("private"))
+        assertTrue(stub.closed)
+    }
+
+    @Test fun remoteSnapshotRequiresEncryptedDataAndConditionalWrite() {
+        val url = "https://example.org/vault.otter"
+        val stub = Stub(URL(url), 412, "private")
+        val client = BackupTransport { stub }
+        val args = JSONObject().put("url", url).put("method", "PUT").put("condition", "*")
+        fun encoded(value: String) = android.util.Base64.encodeToString(value.toByteArray(), android.util.Base64.NO_WRAP)
+        args.put("data", encoded("SQLite format 3".padEnd(512)))
+        assertThrows(IllegalArgumentException::class.java) { client.request(args) }
+        args.put("data", encoded("OTTER01".padEnd(512))).put("condition", "invalid")
+        assertThrows(IllegalArgumentException::class.java) { client.request(args) }
+        assertEquals(0, stub.sink.size())
+        val reply = client.request(args.put("condition", "\"v1\""))
+        assertEquals(412, reply.getInt("status"))
+        assertFalse(reply.has("data"))
+        assertFalse(stub.instanceFollowRedirects)
+        assertEquals("\"v1\"", stub.getRequestProperty("If-Match"))
+        assertEquals(512, stub.sink.size())
+        assertTrue(stub.closed)
+    }
 }

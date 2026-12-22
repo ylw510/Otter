@@ -89,6 +89,7 @@ give up|放弃
 give in|让步
 give rise to|引起
 give … a hand|帮……一把
+go all out|全力以赴，尽一切努力
 go through|经历，仔细检查
 go over|仔细检查，复习
 go on|继续，发生

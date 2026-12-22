@@ -1,5 +1,6 @@
 package io.github.ylw510.otter
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -54,6 +55,7 @@ fun Writer(vm: Assistant, copy: (String) -> Unit, replace: ((String) -> Unit)?) 
     Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (vm.answers.isNotEmpty()) {
+            if (vm.cached) Hint("已使用本机缓存，重新生成可获取新释义")
             Results(vm, copy, replace)
             return@Column
         }
@@ -75,6 +77,21 @@ fun Writer(vm: Assistant, copy: (String) -> Unit, replace: ((String) -> Unit)?) 
         }
         if (draft.lookup) {
             LookupInput(draft, vm::edit)
+            if (draft.text.isNotBlank() && !draft.singleWord && draft.text.length <= 100000) {
+                OutlinedButton({
+                    context.startActivity(Intent(context, LearningActivity::class.java)
+                        .putExtra(Intent.EXTRA_TEXT, draft.text))
+                }, modifier = Modifier.fillMaxWidth(), shape = tile) { Text("在阅读中心分析这段文字") }
+            }
+            val query = draft.query()
+            if (query.text.length in 1..5000 && query.sentence.length <= 5000) {
+                Hint("查词结果会缓存在本机。可在学习中心设置自动收藏和缓存期限。")
+                val word = Word(query.text, query.sentence, "")
+                TextButton({ vm.saveWord(word) }, enabled = vm.saved != word) {
+                    Text(if (vm.saved == word) "已收藏" else "直接收藏到词库（无需联网）")
+                }
+                Problem(vm.bookError)
+            }
         } else {
             Field(draft.text, "原文", "输入中文想法，或粘贴要润色的英文…", 4) {
                 vm.edit(Draft(text = it))
@@ -115,6 +132,11 @@ fun Writer(vm: Assistant, copy: (String) -> Unit, replace: ((String) -> Unit)?) 
         }
         if (!configure) Hint("点击生成时，所填内容将发送至 ${vm.config.provider.label} · ${vm.config.model}")
         if (draft.text.isBlank()) {
+            FilledTonalButton({
+                context.startActivity(Intent(context, LearningActivity::class.java))
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = tile) {
+                Text("学习中心   ·   词库   阅读   练习   统计")
+            }
             OutlinedButton({ vm.open(Page.Overlay) }, modifier = Modifier.fillMaxWidth(), shape = tile) {
                 Text("设置 X 划词悬浮窗")
             }
@@ -206,8 +228,8 @@ private fun Results(vm: Assistant, copy: (String) -> Unit, replace: ((String) ->
                     TextButton({ copy(answer) }) { Text("复制") }
                     if (query.lookup) {
                         val word = Word(query.text, query.sentence, answer)
-                        val saved = word in vm.words
-                        Button({ vm.updateBook(save = word) }, enabled = !saved) {
+                        val saved = word == vm.saved
+                        Button({ vm.saveWord(word) }, enabled = !saved) {
                             Icon(Icons.Default.Star, null, Modifier.size(17.dp))
                             Text(if (saved) " 已收藏" else " 收藏")
                         }

@@ -78,7 +78,7 @@ class SelectionTest {
             ui.onNodeWithText("模型直连").assertExists()
             ui.onNodeWithText("返回助手").performClick()
             ui.onNodeWithContentDescription("生词本").performClick()
-            ui.onNodeWithText("搜索收藏").assertExists()
+            assertEquals(LearningActivity::class.java.name, shadowOf(it.get()).nextStartedActivity.component?.className)
         }
     }
 

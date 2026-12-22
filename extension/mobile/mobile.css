@@ -1,0 +1,57 @@
+body.side-panel {
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  max-width: 850px;
+}
+.side-panel .popup {
+  height: 100vh;
+  height: 100dvh;
+}
+.side-panel .tabbar {
+  height: 62px;
+}
+.side-panel .topbar {
+  padding-inline: 10px;
+}
+.side-panel .topbar h1 {
+  font-size: 18px;
+}
+.side-panel .panel h2 {
+  font-size: 16px;
+  font-weight: 700;
+}
+.side-panel .panel label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.side-panel .panel :is(select, input[type='number']) {
+  border: 1px solid var(--color-otter-border);
+  padding: 6px;
+  border-radius: 8px;
+  max-width: 115px;
+}
+.side-panel .panel input {
+  accent-color: var(--color-otter-accent);
+}
+.side-panel .reader-nav {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.side-panel .reader-player {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.side-panel .reader article {
+  overflow-wrap: anywhere;
+}
+.side-panel .reader-lookup {
+  max-height: 54vh;
+  z-index: 6;
+}
+.side-panel .reader-nav img {
+  display: none;
+}
+.side-panel .reader-sheet {
+  max-width: 90vw;
+}

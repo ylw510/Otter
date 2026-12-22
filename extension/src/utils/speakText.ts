@@ -1,3 +1,4 @@
+import { mobile } from '../platform'
 export type SpeechSettings = {
   lang: 'en-US' | 'en-GB'
   rate: number
@@ -18,6 +19,10 @@ export function readSpeech(value: unknown): SpeechSettings {
 export function speakText(text: string, settings: SpeechSettings, onError: (message: string) => void, onEnd?: () => void) {
   const trimmed = text.trim()
   if (!trimmed) return
+  if (mobile) {
+    void mobile.speak(trimmed, settings).then(onEnd, e => { if (e.message !== 'cancelled') onError(e.message) })
+    return
+  }
   const engine = window.speechSynthesis
   if (!engine || !window.SpeechSynthesisUtterance) {
     onError('当前浏览器不支持朗读')

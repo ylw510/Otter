@@ -120,7 +120,8 @@ private fun OtterApp(
                 Text("Otter", fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.7).sp)
                 Spacer(Modifier.weight(1f))
                 if (vm.page == Page.Write) {
-                    IconButton({ vm.open(Page.Book) }) { Icon(Icons.Default.Star, "生词本", tint = palette.primary) }
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    IconButton({ context.startActivity(Intent(context, LearningActivity::class.java)) }) { Icon(Icons.Default.Star, "生词本", tint = palette.primary) }
                     IconButton({ vm.open(Page.Settings) }) { Icon(Icons.Default.Settings, "设置") }
                 } else {
                     TextButton({ vm.open(Page.Write) }) { Text("返回助手") }
@@ -130,7 +131,6 @@ private fun OtterApp(
             when (vm.page) {
                 Page.Write -> Writer(vm, copy, replace)
                 Page.Settings -> Settings(vm)
-                Page.Book -> Book(vm)
                 Page.Overlay -> XOverlaySettings(vm)
             }
         }

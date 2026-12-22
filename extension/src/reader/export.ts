@@ -1,3 +1,4 @@
+import { mobile } from '../platform'
 import type { Word } from '../types'
 import { wordMeaning } from '../utils/wordMeaning'
 
@@ -42,6 +43,10 @@ export function formatCards(cards: Word[], format: Format) {
 }
 
 export function download(data: string | Blob, name: string) {
+  if (mobile) {
+    void mobile.download(data, name).catch(e => alert(e.message))
+    return
+  }
   const anchor = document.createElement('a')
   anchor.href = URL.createObjectURL(
     typeof data === 'string' ? new Blob([data], { type: 'text/plain;charset=utf-8' }) : data,

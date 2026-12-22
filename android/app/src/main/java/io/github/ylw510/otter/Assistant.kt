@@ -13,8 +13,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Page(val title: String) { Write("助手"), Settings("设置"), Overlay("X 划词悬浮窗") }
-
 val englishToken = Regex("[a-zA-Z]+(?:['’-][a-zA-Z]+)*")
 
 data class Draft(
@@ -44,7 +42,7 @@ class Assistant(app: Application) : AndroidViewModel(app) {
     private var request: Job? = null
     var initialized = false
         private set
-    var page by mutableStateOf(Page.Write)
+    var settingsSaved by mutableStateOf(false)
         private set
     var config by mutableStateOf(Config())
         private set
@@ -67,12 +65,24 @@ class Assistant(app: Application) : AndroidViewModel(app) {
     var bookError by mutableStateOf("")
         private set
 
-    init {
+    init { loadConfig() }
+
+    fun refreshConfig() {
+        if (ready && profile != learning.profile) {
+            edit(draft)
+            loadConfig()
+        }
+    }
+
+    private fun loadConfig() {
+        ready = false
+        settingsError = ""
         viewModelScope.launch {
             try {
                 profile = learning.profile.orEmpty()
                 config = withContext(Dispatchers.IO) { storage.load() }
             } catch (_: Exception) {
+                config = Config()
                 settingsError = "本机密钥读取失败，请重新配置"
             }
             ready = true
@@ -100,10 +110,6 @@ class Assistant(app: Application) : AndroidViewModel(app) {
         draft = next
     }
 
-    fun open(next: Page) {
-        page = next
-    }
-
     fun saveSettings(next: Config?) {
         if (!ready) return
         settingsError = ""
@@ -115,8 +121,7 @@ class Assistant(app: Application) : AndroidViewModel(app) {
                 }
                 profile = learning.profile.orEmpty()
                 config = next ?: Config()
-                edit(draft)
-                open(Page.Write)
+                settingsSaved = true
             } catch (e: IllegalArgumentException) {
                 settingsError = e.message ?: "请检查输入"
             } catch (_: Exception) {
@@ -135,7 +140,7 @@ class Assistant(app: Application) : AndroidViewModel(app) {
             return
         }
         if (config.key.isEmpty()) {
-            open(Page.Settings)
+            error = "请先配置模型与 API Key"
             return
         }
         val current = config

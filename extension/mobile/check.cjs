@@ -36,7 +36,7 @@ async function check(browser) {
         return true
       },
       inbox: () =>
-        localStorage.acked
+        localStorage.acked || !localStorage.hasCapture
           ? '[]'
           : JSON.stringify([
               {
@@ -82,7 +82,6 @@ async function check(browser) {
       },
       configure() {},
       stopSpeech() {},
-      close() {},
     }
   })
   try {
@@ -93,6 +92,38 @@ async function check(browser) {
       await page.getByText('我的词库').waitFor()
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
     }
+    await page.getByText('收藏你的第一个单词').waitFor()
+    assert.equal(
+      await page
+        .locator('header')
+        .innerText()
+        .then((text) => text.includes('助手')),
+      false,
+    )
+    assert.deepEqual(await page.locator('nav button').allTextContents(), ['词库', '阅读', '练习', '统计'])
+    if (process.env.SCREENSHOTS) await page.screenshot({ path: process.env.SCREENSHOTS + '/home.png' })
+    await button('设置').tap()
+    await button('X 划词悬浮窗').waitFor()
+    if (process.env.SCREENSHOTS) await page.screenshot({ path: process.env.SCREENSHOTS + '/settings.png' })
+    for (const [name, action] of [
+      ['模型与 API Key', 'modelSettings'],
+      ['X 划词悬浮窗', 'overlaySettings'],
+      ['添加剪贴板查词快捷按钮', 'addLookupTile'],
+    ]) {
+      await button(name).tap()
+      assert.equal(await page.evaluate(() => window.lastCall.method), action)
+    }
+    await button('‹ 返回').tap()
+    await page.getByText('收藏你的第一个单词').waitFor()
+    await button('阅读').tap()
+    await button('设置').tap()
+    await button('模型与 API Key').waitFor()
+    await page.goBack()
+    await button('＋ 添加文章').waitFor()
+    await page.evaluate(() => {
+      localStorage.hasCapture = 'yes'
+    })
+    await page.reload()
     await ready()
     const [word] = await send('GET_WORDS')
     assert.equal(word.explanation, '河岸')

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from 'react'
+import { useCallback, useEffect, useState, type ComponentType } from 'react'
 import { Exercises } from './pages/Exercises'
 import { Reader } from '../reader/Reader'
 import { Icon } from '../Icon'
@@ -31,10 +31,9 @@ export function App() {
   return location.hash === '#backup' ? <Backup /> : <Popup />
 }
 
-export function Popup({ MobileSettings, MobileReading, exit }: {
+export function Popup({ MobileSettings, MobileReading }: {
   MobileSettings?: ComponentType<{ close: () => void }>
   MobileReading?: ComponentType<{ words: import('../types').Word[] }>
-  exit?: () => void
 }) {
   const [page, setPage] = useState<Page>(location.hash === '#library' ? 'reading' : 'list')
   const [windowId, setWindowId] = useState<number>()
@@ -43,6 +42,7 @@ export function Popup({ MobileSettings, MobileReading, exit }: {
   }, [])
   const [exercise,pick]=useState('')
   const [settingsPage, setSettingsPage] = useState<'menu' | 'study' | 'translation'>()
+  const closeSettings = useCallback(() => setSettingsPage(undefined), [])
   const [filters, setFilters] = useState<ListFilters>({ query: '', filter: 'all', oldestFirst: false })
   const study = useStudy()
   const { plan, day, now, settings, words, loading, error } = study
@@ -51,9 +51,9 @@ export function Popup({ MobileSettings, MobileReading, exit }: {
   const review = () => setPage('review')
   const practice = () => setPage('practice')
 
-  if (settingsPage && MobileSettings) return <MobileSettings close={() => setSettingsPage(undefined)} />
+  if (settingsPage && MobileSettings) return <MobileSettings close={closeSettings} />
   if (settingsPage) return (
-    <Settings initial={settingsPage} close={() => setSettingsPage(undefined)} saved={config => {
+    <Settings initial={settingsPage} close={closeSettings} saved={config => {
       study.setPreferences(contentPreferences(config))
       study.setSettings(config.study)
     }} />
@@ -87,7 +87,6 @@ export function Popup({ MobileSettings, MobileReading, exit }: {
     <ReadingPreferences.Provider value={study.preferences}>
       <div className="popup">
         <header className="topbar gap-2">
-          {exit && <button type="button" className="p-2 text-otter-accent" onClick={exit}>‹ 助手</button>}
           <h1 className="mr-auto flex items-center gap-2 text-xl font-bold tracking-tight">
             <img src={mascot} width="26" height="26" alt="" />Otter
           </h1>

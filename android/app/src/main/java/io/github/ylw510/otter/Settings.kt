@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun Settings(vm: Assistant) {
+internal fun ModelSettings(vm: Assistant) {
     var form by remember(vm.config) { mutableStateOf(vm.config) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -45,9 +45,6 @@ fun Settings(vm: Assistant) {
             Text("保存设置")
         }
         Hint("普通模式点击生成才发送文字。X 自动翻译模式会在选词后发送选词和原句。")
-        OutlinedButton({ vm.open(Page.Overlay) }, modifier = Modifier.fillMaxWidth()) {
-            Text("设置 X 划词悬浮窗")
-        }
         if (vm.config.key.isNotEmpty() || vm.settingsError.isNotBlank()) {
             TextButton({ vm.saveSettings(null) }, enabled = vm.ready) { Text("清除本机模型配置", color = palette.error) }
         }

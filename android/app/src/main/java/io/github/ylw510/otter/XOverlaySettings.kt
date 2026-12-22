@@ -57,7 +57,7 @@ internal fun XOverlaySettings(vm: Assistant) {
                 Text("1   模型连接", fontWeight = FontWeight.Bold)
                 if (vm.config.key.isBlank()) {
                     Hint("请先保存 API Key。未配置时悬浮窗只能预览选区。")
-                    TextButton({ vm.open(Page.Settings) }) { Text("配置模型") }
+                    TextButton({ context.startActivity(Intent(context, ModelSettingsActivity::class.java)) }) { Text("配置模型") }
                 } else {
                     Text("${vm.config.provider.label}  ·  ${vm.config.model}", color = palette.primary)
                 }

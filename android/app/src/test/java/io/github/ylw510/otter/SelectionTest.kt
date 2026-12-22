@@ -71,20 +71,34 @@ class SelectionTest {
         }
     }
 
-    @Test fun launcherNavigatesToSettingsAndBook() {
-        Robolectric.buildActivity(MainActivity::class.java).setup().use {
-            ui.waitForIdle()
-            ui.onNodeWithContentDescription("设置").performClick()
-            ui.onNodeWithText("模型直连").assertExists()
-            ui.onNodeWithText("返回助手").performClick()
-            ui.onNodeWithContentDescription("生词本").performClick()
-            assertEquals(LearningActivity::class.java.name, shadowOf(it.get()).nextStartedActivity.component?.className)
+    @Test fun launcherOpensOnlyTheBundledLibrary() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val intent = app.packageManager.getLaunchIntentForPackage(app.packageName)!!
+        assertEquals(MainActivity::class.java.name, intent.component?.className)
+        intent.putExtra(Intent.EXTRA_TEXT, "untrusted launch extras")
+        Robolectric.buildActivity(MainActivity::class.java, intent).setup().use {
+            val frame = it.get().findViewById<android.view.ViewGroup>(android.R.id.content)
+                .getChildAt(0) as android.view.ViewGroup
+            val web = frame.getChildAt(0) as android.webkit.WebView
+            assertEquals(LEARNING_PAGE, shadowOf(web).lastLoadedUrl)
+            assertNull(shadowOf(it.get()).nextStartedActivity)
+            ui.onNodeWithText("英文改写").assertDoesNotExist()
+            ui.onNodeWithText("语境查词").assertDoesNotExist()
+        }
+    }
+
+    @Test fun privateSettingsAndArticleScreensAreNotExternalEntryPoints() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        for (screen in listOf(ModelSettingsActivity::class.java, OverlaySettingsActivity::class.java,
+            ArticleActivity::class.java)) {
+            val info = app.packageManager.getActivityInfo(android.content.ComponentName(app, screen), 0)
+            assertFalse(info.exported)
         }
     }
 
     @Test fun dropdownSelectsPresetAndSupportsManualEntry() {
-        Robolectric.buildActivity(MainActivity::class.java).setup().use {
-            ui.onNodeWithContentDescription("设置").performClick()
+        Robolectric.buildActivity(ModelSettingsActivity::class.java).setup().use {
+            ui.onNodeWithText("模型直连").assertExists()
             ui.onNodeWithText("deepseek-flash").performClick()
             ui.onNodeWithText("deepseek-v4-pro").performClick()
             ui.onNodeWithText("deepseek-v4-pro").assertExists()
@@ -93,6 +107,9 @@ class SelectionTest {
             ui.onNodeWithText("手动输入模型 ID").performClick()
             ui.onNodeWithText("模型 ID").assertExists()
             ui.onNodeWithText("刷新列表").assertExists()
+            ui.onNodeWithText("‹ 返回").performClick()
+            assertTrue(it.get().isFinishing)
+            assertNull(shadowOf(it.get()).nextStartedActivity)
         }
     }
 
@@ -147,10 +164,11 @@ class SelectionTest {
     }
 
     @Test fun overlaySettingsRequireOptIn() {
-        Robolectric.buildActivity(MainActivity::class.java).setup().use {
+        Robolectric.buildActivity(OverlaySettingsActivity::class.java).setup().use {
             val prefs = it.get().xOptions()
             assertFalse(prefs.getBoolean(AUTO_LOOKUP, false))
-            ui.onNodeWithText("设置 X 划词悬浮窗").performScrollTo().performClick()
+            ui.onNodeWithText("配置模型").performClick()
+            assertEquals(ModelSettingsActivity::class.java.name, shadowOf(it.get()).nextStartedActivity.component?.className)
             ui.onNodeWithText("打开系统无障碍设置").assertExists()
             ui.onNode(isToggleable()).assertIsOff().performClick()
             ui.waitForIdle()

@@ -31,7 +31,7 @@ class LookupTile : TileService() {
     }
 }
 
-class ClipboardActivity : OtterActivity() {
+class ClipboardActivity : SelectionActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         // Only a foreground window opened by the tile may request this one-time paste.

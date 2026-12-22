@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.ylw510.otter"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.3.0"
+        versionCode = 5
+        versionName = "0.3.1"
     }
     sourceSets["main"].assets.srcDir("../../shared/prompts")
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/learning"))

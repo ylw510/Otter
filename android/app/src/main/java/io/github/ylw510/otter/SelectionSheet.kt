@@ -1,7 +1,6 @@
 package io.github.ylw510.otter
 
 import android.content.Intent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,7 +45,7 @@ fun Field(value: String, label: String, placeholder: String, lines: Int = 1, onC
 }
 
 @Composable
-fun Writer(vm: Assistant, copy: (String) -> Unit, replace: ((String) -> Unit)?) {
+fun SelectionSheet(vm: Assistant, copy: (String) -> Unit, replace: ((String) -> Unit)?) {
     val draft = vm.draft
     val focus = LocalFocusManager.current
     val context = LocalContext.current
@@ -59,27 +58,16 @@ fun Writer(vm: Assistant, copy: (String) -> Unit, replace: ((String) -> Unit)?) 
             Results(vm, copy, replace)
             return@Column
         }
-        Row(Modifier.fillMaxWidth().background(Color(0xFFECECF5), tile).padding(4.dp)) {
-            listOf("英文改写", "语境查词").forEachIndexed { index, title ->
-                val lookup = index == 1
-                val selected = draft.lookup == lookup
-                Surface(
-                    onClick = { if (!selected) vm.edit(draft.copy(lookup = lookup)) },
-                    modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp),
-                    color = if (selected) Color.White else Color.Transparent
-                ) {
-                    Box(Modifier.height(46.dp), contentAlignment = Alignment.Center) {
-                        Text(title, color = if (selected) palette.primary else palette.onSurfaceVariant,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
-                    }
-                }
+        if (replace != null) {
+            TextButton({ vm.edit(Draft(text = draft.text, lookup = !draft.lookup)) }) {
+                Text(if (draft.lookup) "改写所选文字" else "查所选文字的含义")
             }
         }
         if (draft.lookup) {
             LookupInput(draft, vm::edit)
             if (draft.text.isNotBlank() && !draft.singleWord && draft.text.length <= 100000) {
                 OutlinedButton({
-                    context.startActivity(Intent(context, LearningActivity::class.java)
+                    context.startActivity(Intent(context, ArticleActivity::class.java)
                         .putExtra(Intent.EXTRA_TEXT, draft.text))
                 }, modifier = Modifier.fillMaxWidth(), shape = tile) { Text("在阅读中心分析这段文字") }
             }
@@ -119,7 +107,8 @@ fun Writer(vm: Assistant, copy: (String) -> Unit, replace: ((String) -> Unit)?) 
         Button(
             onClick = {
                 focus.clearFocus()
-                if (configure) vm.open(Page.Settings) else vm.generate()
+                if (configure) context.startActivity(Intent(context, ModelSettingsActivity::class.java))
+                else vm.generate()
             },
             enabled = vm.ready && !vm.busy && (configure || draft.text.isNotBlank()),
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = tile
@@ -131,29 +120,6 @@ fun Writer(vm: Assistant, copy: (String) -> Unit, replace: ((String) -> Unit)?) 
             Text(action, fontSize = 16.sp)
         }
         if (!configure) Hint("点击生成时，所填内容将发送至 ${vm.config.provider.label} · ${vm.config.model}")
-        if (draft.text.isBlank()) {
-            FilledTonalButton({
-                context.startActivity(Intent(context, LearningActivity::class.java))
-            }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = tile) {
-                Text("学习中心   ·   词库   阅读   练习   统计")
-            }
-            OutlinedButton({ vm.open(Page.Overlay) }, modifier = Modifier.fillMaxWidth(), shape = tile) {
-                Text("设置 X 划词悬浮窗")
-            }
-            Surface(shape = tile, color = palette.primaryContainer) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("在其他应用里使用", color = palette.onPrimaryContainer, fontWeight = FontWeight.Bold)
-                    Text("选中文字，点「更多 → Otter」或「分享 → Otter」。X 自动弹窗需单独开启。",
-                        color = palette.onPrimaryContainer, fontSize = 14.sp)
-                    Text("菜单里找不到？复制原句，下拉快捷设置，点「Otter 剪贴板查词」。只在点按后读取一次。",
-                        color = palette.onPrimaryContainer, fontSize = 14.sp)
-                    TextButton({ context.addLookupTile() }) { Text("添加快捷查词按钮") }
-                    TextButton({ vm.edit(if (draft.lookup)
-                        Draft("They go all out to make guests feel welcome.", true, "out")
-                        else Draft("只是有点好奇，你是怎么学会中文的？")) }) { Text("填入示例  →") }
-                }
-            }
-        }
     }
 }
 

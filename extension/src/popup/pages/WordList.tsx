@@ -1,3 +1,4 @@
+import { mobile } from '../../platform'
 import { useEffect, useState } from 'react'
 import { Organize } from '../components/Organize'
 import { Drill } from './Notebook'
@@ -56,11 +57,16 @@ export function WordList({ words, filters, update }: Props) {
         <img src={readingOtter} width="202" height="132" alt="" />
         <h2 className="mt-5 text-lg font-bold">收藏你的第一个单词</h2>
         <p className="mt-2 leading-6 text-otter-muted">
-          在网页上选中单词或短语，点击
-          <strong className="mx-1 inline-flex items-center gap-1 align-middle text-otter-accent">
-            <Icon name="bookmark" size={15} /> 保存
-          </strong>
-          <br />模型直连默认在解释成功后自动收藏。
+          {mobile ? <>
+            在「阅读」中点选单词或短语，点击「收藏」。
+            <br />在 X 里划词可通过右上角设置开启悬浮窗。
+          </> : <>
+            在网页上选中单词或短语，点击
+            <strong className="mx-1 inline-flex items-center gap-1 align-middle text-otter-accent">
+              <Icon name="bookmark" size={15} /> 保存
+            </strong>
+            <br />模型直连默认在解释成功后自动收藏。
+          </>}
         </p>
       </section>
     )

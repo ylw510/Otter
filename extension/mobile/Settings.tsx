@@ -1,5 +1,5 @@
 import { sync } from './sync'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { EXPLANATION_CACHE, STORAGE_KEYS as keys } from '../src/constants'
 import { trimExplanationCache } from '../src/background/explanationCache'
 import { readCacheSettings, validateCacheSettings } from '../src/config/cache'
@@ -14,7 +14,54 @@ function read(key: string) {
   return JSON.parse(localStorage.getItem(key) ?? 'null')
 }
 
+const deviceActions = [
+  ['modelSettings', '模型与 API Key'],
+  ['overlaySettings', 'X 划词悬浮窗'],
+  ['addLookupTile', '添加剪贴板查词快捷按钮'],
+] as const
+
+function DeviceSettings({ disabled }: { disabled: boolean }) {
+  function modelLabel() {
+    const { profile, model } = JSON.parse(host.preferences())
+    return profile ? model : '未配置'
+  }
+  const [model, setModel] = useState(modelLabel)
+  useEffect(() => {
+    const refresh = () => setModel(modelLabel())
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [])
+  return (
+    <section className="panel">
+      <h2 className="mb-1">Android 设置</h2>
+      {deviceActions.map(([action, title]) => (
+        <button
+          key={action}
+          aria-label={title}
+          disabled={disabled}
+          className="flex min-h-12 w-full items-center gap-2 border-b border-otter-border text-left last:border-0"
+          onClick={() => void invoke(action).catch((e) => alert(e.message))}
+        >
+          <span className="shrink-0 font-medium">{title}</span>
+          <span className="ml-auto truncate text-xs text-otter-muted">
+            {action === 'modelSettings' ? model : ''}
+          </span>
+          <span aria-hidden="true" className="text-xl text-otter-accent">
+            ›
+          </span>
+        </button>
+      ))}
+    </section>
+  )
+}
+
 export function Settings({ db, close }: { db: Library; close: () => void }) {
+  // Android's system Back and the header button both restore the previous tab.
+  useEffect(() => {
+    history.pushState({ settings: true }, '')
+    window.addEventListener('popstate', close)
+    return () => window.removeEventListener('popstate', close)
+  }, [close])
   const [study, plan] = useState(() => readStudySettings(read(keys.study)))
   const [speech, voice] = useState(() => readSpeech(read(keys.speech)))
   const [cache, size] = useState(() => readCacheSettings(read(keys.cache)))
@@ -86,10 +133,10 @@ export function Settings({ db, close }: { db: Library; close: () => void }) {
   return (
     <div className="popup">
       <header className="topbar gap-3">
-        <button onClick={close} disabled={busy}>
+        <button onClick={() => history.back()} disabled={busy}>
           ‹ 返回
         </button>
-        <strong className="text-lg">学习设置</strong>
+        <strong className="text-lg">设置</strong>
         <button className="primary ml-auto" disabled={busy} onClick={() => run(save)}>
           保存
         </button>
@@ -100,6 +147,7 @@ export function Settings({ db, close }: { db: Library; close: () => void }) {
         </div>
       )}
       <main className="popup-body space-y-3 p-3">
+        <DeviceSettings disabled={busy} />
         <section className="panel space-y-3">
           <h2>每日计划与外观</h2>
           <label>
@@ -156,7 +204,7 @@ export function Settings({ db, close }: { db: Library; close: () => void }) {
         </section>
         <section className="panel space-y-3">
           <h2>释义与收藏</h2>
-          <p>在助手的齿轮中配置模型。精简仅发选词和原句，智能还含标题、站点与邻句，深度会附带段落摘录。</p>
+          <p>精简仅发选词和原句，智能还含标题、站点与邻句，深度会附带段落摘录。</p>
           <label>
             阅读上下文{' '}
             <select value={context} onChange={(e) => scope(strengthOf(e.target.value))}>

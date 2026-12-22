@@ -46,7 +46,7 @@ async function handle(db: Library, cmd: Command) {
       return db.run(cmd)
   }
   const cfg = await loadAppConfig()
-  if (!cfg.direct.apiKey) throw new Error('请回到助手设置，保存模型和 API Key')
+  if (!cfg.direct.apiKey) throw new Error('请在右上角设置中配置模型与 API Key')
   const client = createTutor(async (system, input) => {
     const reply = await invoke<{ content: string }>('complete', { system, input, profile: cfg.direct.apiKey })
     changed.publish({ [usageKey]: true })

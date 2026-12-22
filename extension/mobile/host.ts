@@ -8,7 +8,6 @@ interface Host {
   acknowledge(ids: string): boolean
   invoke(id: number, method: string, args: string): void
   stopSpeech(): void
-  close(): void
   preferences(): string
   configure(options: string): void
 }

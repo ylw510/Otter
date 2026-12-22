@@ -58,7 +58,15 @@ internal class LearningAssets(private val assets: android.content.res.AssetManag
     }
 }
 
-class LearningActivity : ComponentActivity() {
+// Only the private article entry point accepts text. Launcher intents always open the word list.
+class MainActivity : LearningActivity()
+
+class ArticleActivity : LearningActivity() {
+    override fun initialArticle() = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty().take(100000)
+}
+
+abstract class LearningActivity : ComponentActivity() {
+    protected open fun initialArticle() = ""
     private lateinit var web: WebView
     private var article = ""
     private val store by lazy { LearningStore(applicationContext) }
@@ -71,7 +79,7 @@ class LearningActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        article = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty().take(100000)
+        article = initialArticle()
         web = WebView(this).apply {
             settings.apply {
                 allowFileAccess = false
@@ -114,7 +122,6 @@ class LearningActivity : ComponentActivity() {
         @JavascriptInterface fun commit(data: String) = store.commit(data)
         @JavascriptInterface fun preferences() = store.preferences().toString()
         @JavascriptInterface fun configure(json: String) = store.configure(JSONObject(json))
-        @JavascriptInterface fun close() = runOnUiThread { finish() }
         @JavascriptInterface fun stopSpeech() = runOnUiThread { speech.stop() }
 
         @JavascriptInterface fun inbox(): String = Vocabulary(applicationContext).use { db ->
@@ -136,12 +143,24 @@ class LearningActivity : ComponentActivity() {
             dispatch(id) {
                 val args = withContext(Dispatchers.Default) { JSONObject(json) }
                 when (method) {
+                    "modelSettings" -> {
+                        startActivity(Intent(this@LearningActivity, ModelSettingsActivity::class.java))
+                        reply(id)
+                    }
+                    "overlaySettings" -> {
+                        startActivity(Intent(this@LearningActivity, OverlaySettingsActivity::class.java))
+                        reply(id)
+                    }
+                    "addLookupTile" -> {
+                        addLookupTile()
+                        reply(id)
+                    }
                     "backup" -> reply(id, result = withContext(Dispatchers.IO) { BackupTransport().request(args) })
                     "complete" -> reply(id, result = withContext(Dispatchers.IO) {
                         val profile = args.getString("profile")
                         val config = SettingsStore(applicationContext).load()
                         if (profile.isEmpty() || profile != store.profile || config.key.isEmpty()) {
-                            throw ModelError("请回到助手检查模型设置")
+                            throw ModelError("请在右上角设置中检查模型与 API Key")
                         }
                         ModelClient(applicationContext).complete(config, args.getString("system"), args.getJSONObject("input"))
                     })

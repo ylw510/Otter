@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client'
 import { Popup } from '../src/popup/App'
 import { Reader } from '../src/reader/Reader'
 import { applyTheme } from '../src/popup/theme'
-import { host, invoke } from './host'
+import { invoke } from './host'
 import { installRuntime, wordsChanged } from './runtime'
 import { openLibrary } from './library'
 import { Settings } from './Settings'
@@ -21,11 +21,7 @@ async function start() {
   function render() {
     const id = location.hash.match(/^#reader=([a-z0-9-]+)$/i)?.[1]
     root.render(
-      id ? (
-        <Reader key={id} id={id} />
-      ) : (
-        <Popup MobileReading={Reading} MobileSettings={MobileSettings} exit={() => host.close()} />
-      ),
+      id ? <Reader key={id} id={id} /> : <Popup MobileReading={Reading} MobileSettings={MobileSettings} />,
     )
   }
   document.addEventListener('click', (event) => {

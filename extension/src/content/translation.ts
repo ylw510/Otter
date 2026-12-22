@@ -1,12 +1,19 @@
+import { setSurfaceTheme } from './surfaceTheme'
+import { defaultSpeech } from '../utils/speakText'
 import type { ContentPreferences, ExplainRequest, ExplainResponse } from '../types'
 import { siteLabel } from '../utils/dom'
 import { translateInBrowser } from './browserTranslator'
 
-export const preferences: ContentPreferences = { translationMode: 'browser', hoverTranslateEnabled: false }
+export const preferences: ContentPreferences = { speech: defaultSpeech, translationMode: 'browser', hoverTranslateEnabled: false }
 
 export function initPreferences(onChange: () => void) {
   const update = (value: ContentPreferences) => {
     if (!value?.translationMode) return
+    setSurfaceTheme(value.theme)
+    preferences.bilingualKey = value.bilingualKey
+    preferences.contextMode = value.contextMode
+    preferences.contextAccepted = value.contextAccepted
+    preferences.speech = value.speech ?? defaultSpeech
     preferences.translationMode = value.translationMode
     preferences.hoverTranslateEnabled = value.hoverTranslateEnabled
     onChange()

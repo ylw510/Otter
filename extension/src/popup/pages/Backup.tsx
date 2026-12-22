@@ -1,3 +1,4 @@
+import { Sync } from '../components/Sync'
 import { useCallback, useEffect, useState } from 'react'
 import { BACKUP_KEY, BACKUP_SLOTS, type BackupCommand, type BackupInfo } from '../../db/backup'
 import type { ImportMode, ImportResult } from '../../db/protocol'
@@ -56,7 +57,7 @@ export function Backup() {
     try {
       const result = await request<ImportResult | null>(command)
       if (command.type === 'IMPORT_DB' && result) {
-        setNotice(`已导入 ${result.imported} 条词汇，跳过 ${result.skipped} 条重复记录。`)
+        setNotice(`已导入 ${result.imported} 条词汇、${result.articles ?? 0} 篇文章，跳过 ${result.skipped} 条重复记录。`)
         setFile(undefined)
         setMode('merge')
       }
@@ -71,7 +72,7 @@ export function Backup() {
   const restore = async () => {
     if (!file || !info) return
     if (mode === 'replace' && !window.confirm(
-      `确认用「${file.name}」替换当前全部 ${info.count} 条词汇？此操作无法撤销，建议先导出当前数据库。`,
+      `确认用「${file.name}」替换当前全部 ${info.count} 条词汇及所有文章？此操作无法撤销，建议先导出当前数据库。`,
     )) return
     const url = URL.createObjectURL(file)
     try {
@@ -88,6 +89,7 @@ export function Backup() {
         <div><p className="text-xs font-semibold text-otter-accent">Otter</p>
           <h1 className="text-xl font-bold">数据与备份</h1></div>
       </header>
+      <p className="text-xs text-otter-muted">备份包含阅读库正文、词卡和学习记录。普通 .db 和自动备份未加密。</p>
       <section className="panel space-y-4">
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -101,9 +103,6 @@ export function Backup() {
             <Icon name="download" /> 导出 .db
           </button>
         </div>
-        <p className="text-xs leading-5 text-otter-muted">
-          数据库包含单词、释义、原句和来源，不含 API Key。文件未加密，请妥善保管。
-        </p>
         <p className="border-t border-otter-border pt-3 text-xs text-otter-muted">
           上次手动导出 · {time(state?.lastExport)}
         </p>
@@ -144,17 +143,18 @@ export function Backup() {
           <legend className="sr-only">恢复方式</legend>
           <label className="flex items-center gap-2">
             <input type="radio" name="mode" checked={mode === 'merge'} onChange={() => setMode('merge')} />
-            合并词库，保留本机相同 ID 的词条
+            合并新增记录，保留本机相同 ID 的词卡及同网址文章
           </label>
           <label className="flex items-center gap-2">
             <input type="radio" name="mode" checked={mode === 'replace'} onChange={() => setMode('replace')} />
-            替换整个词库，覆盖本机所有词条
+            替换整个词库，覆盖本机所有词条和文章
           </label>
         </fieldset>
         <button className="primary w-full" type="button" disabled={!file || disabled} onClick={restore}>
           {mode === 'merge' ? '合并导入' : '确认替换…'}
         </button>
       </section>
+      {info && <Sync revision={info.revision} refresh={reload}/>}
       {notice && <p role="status" className="text-center text-otter-accent">{notice}</p>}
       {error && <p role="alert" className="text-center text-otter-danger">{error}</p>}
     </main>

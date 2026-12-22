@@ -1,0 +1,8 @@
+::highlight(otter-new) {
+  background-color: rgb(255 173 51 / 23%);
+  text-decoration: underline solid #da8416;
+}
+::highlight(otter-learning) {
+  background-color: rgb(79 156 255 / 19%);
+  text-decoration: underline solid #4788db;
+}

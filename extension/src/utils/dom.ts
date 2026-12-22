@@ -1,11 +1,20 @@
 /** 用选区的位置取原句，避免同一段里重复出现的单词共用第一个句子。 */
 export function getContextSentence(selectedText: string, source?: Range): string {
+  return selectionContext(selectedText, source)?.sentence ?? ''
+}
+
+export function selectionContext(selectedText: string, source?: Range) {
   const selection = window.getSelection()
   const range = source ?? (selection?.rangeCount ? selection.getRangeAt(0) : undefined)
-  if (!range) return ''
+  if (!range) return
   const container = range.commonAncestorContainer
-  const parent = container.nodeType === Node.TEXT_NODE ? container.parentElement : container
-  if (!parent) return ''
+  let parent = container instanceof Element ? container : container.parentElement
+  if (!parent) return
+  // A word inside emphasis or a link still belongs to the surrounding sentence.
+  while (parent.matches('a,b,em,i,mark,small,span,strong,u') && parent.parentElement &&
+    !parent.parentElement.matches('body,html') && !parent.hasAttribute('contenteditable')) {
+    parent = parent.parentElement
+  }
 
   const text = parent.textContent ?? ''
   const before = range.cloneRange()
@@ -13,7 +22,7 @@ export function getContextSentence(selectedText: string, source?: Range): string
   before.setEnd(range.startContainer, range.startOffset)
   const offset = before.toString().length
   const start = text.indexOf(selectedText, offset)
-  if (start < 0) return selectedText
+  if (start < 0) return { sentence: selectedText, offset: 0 }
   const end = start + selectedText.length
   const stops = '.!?。！？'
   let left = start
@@ -22,8 +31,12 @@ export function getContextSentence(selectedText: string, source?: Range): string
   while (right < text.length && !stops.includes(text[right])) right++
   if (right < text.length) right++
   // Avoid sending whole paragraphs from pages without sentence punctuation.
-  if (right - left > 5000) return text.slice(Math.max(left, start - 150), Math.min(right, end + 150)).trim()
-  return text.slice(left, right).trim()
+  if (right - left > 5000) {
+    left = Math.max(left, start - 150)
+    right = Math.min(right, end + 150)
+  }
+  const raw = text.slice(left, right)
+  return { sentence: raw.trim(), offset: start - left - (raw.length - raw.trimStart().length) }
 }
 
 /** 用于展示的站点标签（X / GitHub / hostname） */

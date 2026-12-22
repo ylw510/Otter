@@ -136,7 +136,7 @@ it('saves fresh and cached clicks, without leaking the source to the model', asy
   expect(await handleTranslation(config, click)).toEqual({ ...answer, saved: true })
   expect(await handleTranslation(config, click)).toEqual({ ...answer, saved: true, cached: true })
   expect(save).toHaveBeenCalledTimes(2)
-  expect(save).toHaveBeenCalledWith({ ...source, word: payload.text, sentence: payload.sentence, ...answer })
+  expect(save).toHaveBeenCalledWith({ preserveExisting: true, ...source, word: payload.text, sentence: payload.sentence, ...answer })
   expect(send).toHaveBeenCalledTimes(1)
   expect(send.mock.calls[0][1].body).not.toContain(source.source_url)
   expect(send.mock.calls[0][1].body).not.toContain(source.source_title)
@@ -169,4 +169,87 @@ it('keeps the explanation visible when the database fails and retries from cache
   expect(await handleTranslation(config, click)).toEqual({ ...answer, saved: false })
   expect(await handleTranslation(config, click)).toEqual({ ...answer, saved: true, cached: true })
   expect(send).toHaveBeenCalledTimes(1)
+})
+
+it('separates each on-demand analysis from the saved definition and never saves a topic', async () => {
+  const save = vi.spyOn(database, 'saveVocabulary')
+  const detail = { ...click, payload: { ...payload, topic: 'lemma' as const } }
+  send.mockResolvedValueOnce(Response.json({ choices: [{ message: { content: 'billows → billow' } }] }))
+  expect(await handleTranslation(config, detail)).toEqual({ explanation: 'billows → billow' })
+  expect(await cachedExplanation(direct, payload)).toBeUndefined()
+  expect(await handleTranslation(config, detail)).toMatchObject({ cached: true })
+  expect(save).not.toHaveBeenCalled()
+  expect(send).toHaveBeenCalledTimes(1)
+  const request = JSON.parse(send.mock.calls[0][1].body)
+  expect(JSON.parse(request.messages[1].content)).toEqual(payload)
+  expect(request.messages[0].content).toContain('原形')
+  await handleTranslation(config, { ...detail, payload: { ...payload, topic: 'family' } })
+  await handleTranslation(config, message)
+  expect(send).toHaveBeenCalledTimes(3)
+  expect(await cachedExplanation(direct, payload)).toBe(answer.explanation)
+  expect(save).not.toHaveBeenCalled()
+})
+
+it('rejects unknown or hover-triggered analysis and keeps private lookups out of the cache', async () => {
+  const topic = { ...message, payload: { ...payload, topic: 'phrase' } }
+  await expect(handleTranslation(config, { ...topic, hover: true })).rejects.toThrow('无效')
+  await expect(handleTranslation(config, { ...message, payload: { ...payload, topic: 'constructor' } })).rejects.toThrow('无效')
+  expect(send).not.toHaveBeenCalled()
+  await handleTranslation(config, topic, true)
+  expect(store).toEqual({})
+})
+
+it('isolates titles, adjacent sentences, domains and strength without saving raw evidence', async () => {
+  const smart = { mode: 'smart' as const, title: 'Private title', previous: 'Confidential', site: 'example.org' }
+  for (const [context, domain] of [[smart, ''], [{ ...smart, title: 'Another' }, ''],
+    [{ ...smart, previous: 'Other previous sentence' }, ''], [smart, '金融'], [smart, '软件开发'],
+    [{ ...smart, mode: 'deep' }, '']] as const) {
+    const request = { ...message, payload: { ...payload, context, domain } }
+    const settings = { ...config, contextMode: context.mode, contextAccepted: true }
+    await handleTranslation(settings, request)
+    expect(await handleTranslation(settings, request)).toMatchObject({ cached: true })
+  }
+  expect(send).toHaveBeenCalledTimes(6)
+  expect(JSON.stringify(store)).not.toMatch(/Private title|Confidential|example.org/)
+})
+
+it('refreshes just one key, previews without saving, and retains a good cache on failure', async () => {
+  const save = vi.spyOn(database, 'saveVocabulary')
+  await handleTranslation(config, message)
+  const refresh = { ...click, payload: { ...payload, refresh: true } }
+  send.mockResolvedValueOnce(Response.json({ choices: [{ message: { content: '新版' } }] }))
+  expect(await handleTranslation(config, refresh)).toEqual({ explanation: '新版' })
+  send.mockResolvedValueOnce(new Response('', { status: 402 }))
+  await expect(handleTranslation(config, refresh)).rejects.toThrow('402')
+  expect(await handleTranslation(config, message)).toEqual({ explanation: '新版', cached: true })
+  expect(save).not.toHaveBeenCalled()
+  expect(send).toHaveBeenCalledTimes(3)
+})
+
+it('ignores excess context on obsolete requests, unapproved hover and private tabs', async () => {
+  const req = { ...message, payload: { ...payload, context: { mode: 'smart', title: 'Private' } } }
+  await handleTranslation(config, { ...req, hover: true })
+  await handleTranslation({ ...config, contextMode: 'lean' }, req)
+  await handleTranslation(config, req, true)
+  for (const [, init] of send.mock.calls) expect(init.body).not.toContain('Private')
+  await handleTranslation({ ...config, contextAccepted: true }, { ...req, hover: true })
+  expect(send.mock.calls.at(-1)?.[1].body).toContain('Private')
+})
+
+it('does not let a late initial response overwrite a newer refresh', async () => {
+  let release!: (res: Response) => void
+  const slow = new Promise<Response>(resolve => { release = resolve })
+  send.mockImplementationOnce(() => slow)
+  const initial = handleTranslation(config, message)
+  await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
+  expect(await handleTranslation(config, { ...message, payload: { ...payload, refresh: true } })).toEqual(answer)
+  release(Response.json({ choices: [{ message: { content: '迟到的旧解释' } }] }))
+  expect(await initial).toEqual({ explanation: '迟到的旧解释' })
+  expect(await cachedExplanation(direct, payload)).toBe(answer.explanation)
+})
+
+it('offers a preview instead of silently replacing an existing explanation', async () => {
+  vi.spyOn(database, 'saveVocabulary').mockResolvedValue({ id: '1', word: payload.text,
+    created_at: 1, encounters: 0, mastery: 'new', explanation: '已有释义' })
+  expect(await handleTranslation(config, click)).toMatchObject({ ...answer, saved: true, needsUpdate: true })
 })

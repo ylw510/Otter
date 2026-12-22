@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
   "name": "Otter",
-  "version": "0.1.0",
+  "version": "0.2.1",
   "description": "Browser-native English learning & writing assistant",
   "minimum_chrome_version": "116",
-  "permissions": ["storage", "offscreen", "alarms", "downloads", "unlimitedStorage"],
+  "permissions": ["storage", "offscreen", "alarms", "downloads", "unlimitedStorage", "sidePanel"],
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
   },
@@ -17,9 +17,16 @@
     {
       "matches": ["<all_urls>"],
       "js": ["src/content/inject.ts"],
+      "css": ["src/content/vocabularyHighlight.css"],
       "run_at": "document_idle"
     }
   ],
+  "side_panel": { "default_path": "src/popup/panel.html" },
+  "commands": {
+    "_execute_action": { "suggested_key": { "default": "Alt+Shift+O" } },
+    "open-library": { "description": "打开 Otter 阅读库", "suggested_key": { "default": "Alt+Shift+L" } },
+    "open-panel": { "description": "打开 Otter 侧边栏", "suggested_key": { "default": "Alt+Shift+S" } }
+  },
   "action": {
     "default_popup": "src/popup/index.html",
     "default_icon": {

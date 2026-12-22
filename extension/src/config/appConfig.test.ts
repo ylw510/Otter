@@ -17,21 +17,22 @@ afterEach(() => vi.unstubAllGlobals())
 it('defaults to on-device translation with hover enabled', async () => {
   storage()
   expect(contentPreferences(await loadAppConfig())).toEqual({
-    translationMode: 'browser', hoverTranslateEnabled: true,
+    contextMode: 'smart', contextAccepted: false, translationMode: 'browser', hoverTranslateEnabled: true, speech: { lang: 'en-US', rate: 1, auto: false },
   })
 })
 
-it('restricts local storage before saving keys and exposes only two preferences to tabs', async () => {
+it('restricts local storage before saving keys and exposes only reading preferences to tabs', async () => {
   const local = storage()
   const cfg = await loadAppConfig()
   cfg.direct.apiKey = 'model-secret'
   cfg.translationMode = 'direct'
+  cfg.speech = { lang: 'en-GB', rate: 1.2, auto: true }
   cfg.hoverTranslateEnabled = false
   await saveAppConfig(cfg)
   expect(local.setAccessLevel).toHaveBeenCalledWith({ accessLevel: 'TRUSTED_CONTEXTS' })
   expect(local.setAccessLevel).toHaveBeenCalledBefore(local.set)
   expect(await loadAppConfig()).toEqual(cfg)
-  expect(contentPreferences(cfg)).toEqual({ translationMode: 'direct', hoverTranslateEnabled: false })
+  expect(contentPreferences(cfg)).toEqual({ contextMode: 'smart', contextAccepted: false, speech: cfg.speech, translationMode: 'direct', hoverTranslateEnabled: false })
 })
 
 it('persists cache settings locally without exposing them to tabs', async () => {
@@ -63,4 +64,51 @@ it('enables automatic saves for existing settings and remembers an opt-out', asy
   expect(cfg.autoSaveOnExplain).toBe(true)
   await saveAppConfig({ ...cfg, autoSaveOnExplain: false })
   expect((await loadAppConfig()).autoSaveOnExplain).toBe(false)
+})
+
+it('defaults to local highlights and stores exceptions without sending them to tabs', async () => {
+  storage()
+  const cfg = await loadAppConfig()
+  expect(cfg.highlightEnabled).toBe(true)
+  expect(cfg.excludedHosts).toEqual([])
+  await saveAppConfig({ ...cfg, highlightEnabled: false, excludedHosts: ['example.org'] })
+  const loaded = await loadAppConfig()
+  expect(loaded).toMatchObject({ highlightEnabled: false, excludedHosts: ['example.org'] })
+  expect(contentPreferences(loaded)).not.toHaveProperty('excludedHosts')
+})
+
+it('validates the daily quota and keeps study preferences private', async () => {
+  storage({ [STORAGE_KEYS.study]: { limit: -1, reviewMastered: 'yes' } })
+  const cfg = await loadAppConfig()
+  expect(cfg.study).toEqual({ limit: 10, reviewMastered: false })
+  for (const limit of [NaN, 0, 1.5, 101]) {
+    await expect(saveAppConfig({ ...cfg, study: { limit, reviewMastered: true } })).rejects.toThrow('每日数量')
+  }
+  for (const limit of [1, 100]) {
+    cfg.study = { limit, reviewMastered: true }
+    await saveAppConfig(cfg)
+    expect((await loadAppConfig()).study).toEqual(cfg.study)
+    expect(contentPreferences(cfg)).not.toHaveProperty('study')
+  }
+})
+
+it('lets the user remap or disable the bilingual shortcut', async()=>{
+  storage()
+  const cfg=await loadAppConfig()
+  cfg.bilingualKey='K'
+  await saveAppConfig(cfg)
+  expect(contentPreferences(await loadAppConfig()).bilingualKey).toBe('K')
+  cfg.bilingualKey='off'
+  await saveAppConfig(cfg)
+  expect(contentPreferences(await loadAppConfig()).bilingualKey).toBe('off')
+})
+
+it('migrates existing model settings to smart, with no implicit permission for expanded hover', async () => {
+  storage({ [STORAGE_KEYS.translationMode]: 'direct' })
+  const cfg = await loadAppConfig()
+  expect(cfg).toMatchObject({ contextMode: 'smart', contextAccepted: false })
+  for (const contextMode of ['lean', 'smart', 'deep'] as const) {
+    await saveAppConfig({ ...cfg, contextMode, contextAccepted: true })
+    expect(contentPreferences(await loadAppConfig())).toMatchObject({ contextMode, contextAccepted: true })
+  }
 })

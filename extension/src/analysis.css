@@ -1,0 +1,62 @@
+.otter-analysis {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: normal;
+  color: #1c213b;
+}
+.otter-analysis summary, .otter-topic > button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: start;
+  gap: 6px;
+  padding: 7px 9px;
+  cursor: pointer;
+  border-radius: 8px;
+  color: #535d77;
+  font: 500 13px/18px system-ui, sans-serif;
+}
+.otter-analysis summary {
+  width: fit-content;
+  color: #5045c8;
+  background: #f1f0ff;
+  font-weight: 600;
+}
+.otter-analysis summary::-webkit-details-marker { display: none; }
+.otter-analysis summary:hover, .otter-topic > button:hover { background: #eeedff; }
+.otter-analysis small { display: block; margin: 7px 3px; color: #667089; font-size: 11px; }
+.otter-topic { border-top: 1px solid #eef0f5; }
+.otter-topic > button svg { margin-left: auto; }
+.otter-analysis[open] summary svg:last-child, .otter-topic > button[aria-expanded=true] svg { transform: rotate(180deg); }
+.otter-topic p { margin: 0; padding: 4px 9px 10px; white-space: pre-line; }
+.otter-topic p[role="alert"] { color: #b42343; }
+.otter-topic p button { padding: 0 4px; color: #5045c8; text-decoration: underline; }
+
+.otter-definition { font-size: 14px; line-height: 1.6; }
+.otter-details, .otter-refine, .otter-definition small {
+  --detail-accent: var(--accent, var(--color-otter-accent, #5045c8));
+  --detail-muted: var(--muted, var(--color-otter-muted, #535d77));
+  color: var(--detail-muted);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: normal;
+}
+.otter-context { margin: 7px 0; }
+.otter-context strong { color: var(--detail-accent); font-size: 12px; margin-right: 7px; }
+.otter-details details { padding: 3px 0; }
+.otter-details summary { cursor: pointer; font-weight: 500; font-size: 12px; }
+.otter-refine { border-top: 1px solid var(--line, #8793b740); margin-top: 10px; padding-top: 8px; }
+.otter-refine-row { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.otter-refine select, .otter-refine button {
+  font: 500 12px/18px system-ui,sans-serif; cursor: pointer; border-radius: 7px;
+  background: transparent; color: var(--detail-accent); padding: 4px 6px;
+}
+.otter-refine select { border: 1px solid #8d96bc66; color: inherit; max-width: 100%; }
+.otter-refine button:hover { background: #9285ed22; }
+.otter-refine .otter-apply { display: block; margin-top: 5px; background: #5145ce; color: #fff; padding-inline: 12px; }
+.otter-refine small { display: block; font-size: 11px; margin-top: 4px; }
+.otter-refine [role=alert] { color: #db4860; }
+:host([data-otter-dark]) .otter-analysis, html[data-theme=dark] .otter-analysis,
+.reader[data-paper=深色] .otter-analysis { color: inherit; }
+.otter-analysis small, .otter-topic > button { color: var(--muted, var(--color-otter-muted, #535d77)); }

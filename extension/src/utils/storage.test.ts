@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { getWords, saveWord, updateWord } from './storage'
+import { deleteWord, getWords, saveWord, updateWord } from './storage'
 
 const send = vi.fn()
 const input = { word: 'otter', source_site: 'example.org', source_url: 'https://example.org/' }
@@ -44,4 +44,13 @@ it('handles extension reloads and unanswered requests', async () => {
   const pending = expect(getWords()).rejects.toThrow('超时')
   await vi.advanceTimersByTimeAsync(18000)
   await pending
+})
+
+it('requires confirmation of the requested ID when deleting a word', async () => {
+  send.mockResolvedValueOnce('one').mockResolvedValueOnce('other').mockResolvedValueOnce({ error: '词条不存在' })
+  await deleteWord('one')
+  expect(send).toHaveBeenCalledWith({ type: 'DELETE_WORD', payload: { id: 'one' } })
+  await expect(deleteWord('two')).rejects.toThrow('删除词条失败')
+  await expect(deleteWord('missing')).rejects.toThrow('词条不存在')
+  expect(vi.getTimerCount()).toBe(0)
 })

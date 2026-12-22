@@ -1,3 +1,4 @@
+import { modelInput } from '../explainContext'
 import { validateDirect, type DirectConfig } from '../config/direct'
 import type { ExplainRequest, ExplainResponse } from '../types'
 import { EXPLANATION_CACHE, STORAGE_KEYS } from '../constants'
@@ -15,8 +16,8 @@ function normalize(text: string) {
 async function cacheId(config: DirectConfig, input: ExplainRequest) {
   // Preserve case (US vs us) and sentence context. Never store the raw request or key.
   const identity = JSON.stringify([
-    'explain-v1', config.provider, validateDirect(config), config.model.trim(), config.apiKey.trim(),
-    normalize(input.text), normalize(input.sentence?.slice(0, 5000) ?? ''),
+    'explain-v3', input.context?.mode ?? 'lean', input.topic ?? 'summary', config.provider, validateDirect(config), config.model.trim(), config.apiKey.trim(),
+    Object.entries(modelInput(input)).map(([key, value]) => [key, normalize(value)]),
   ])
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identity))
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
@@ -79,16 +80,16 @@ export async function explainOnce(config: DirectConfig, input: ExplainRequest,
   run: () => Promise<ExplainResponse>): Promise<ExplainResponse> {
   const id = await cacheId(config, input)
   const existing = pending.get(id)
-  if (existing) return existing
-  const request = (async () => {
-    const hit = await lookup(id)
+  if (existing && !input.refresh) return existing
+  const request = Promise.resolve().then(async () => {
+    const hit = input.refresh ? undefined : await lookup(id)
     if (hit) return { explanation: hit, cached: true }
     const result = await run()
-    if (result.explanation.trim() && result.explanation.length <= 8000) {
+    if (pending.get(id) === request && result.explanation.trim() && result.explanation.length <= 8000) {
       await updateCache({ id, explanation: result.explanation })
     }
     return result
-  })().finally(() => pending.delete(id))
+  }).finally(() => { if (pending.get(id) === request) pending.delete(id) })
   pending.set(id, request)
   return request
 }

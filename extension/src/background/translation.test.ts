@@ -5,8 +5,8 @@ import { providerDefaults } from '../config/direct'
 import { handleTranslation } from './translation'
 
 const cfg: AppConfig = {
-  cache: defaultCache,
-  autoSaveOnExplain: true,
+  cache: defaultCache, study: { limit: 10, reviewMastered: false }, highlightEnabled: true, excludedHosts: [],
+  autoSaveOnExplain: true, speech: { lang: 'en-US', rate: 1, auto: false },
   translationMode: 'direct',
   direct: { ...providerDefaults('deepseek'), apiKey: 'model-key' },
   hoverTranslateEnabled: false,
@@ -125,4 +125,27 @@ it('keeps third-party 402 responses distinct from DeepSeek billing', async () =>
   vi.stubGlobal('fetch', async () => new Response('private message', { status: 402 }))
   const direct = { ...cfg.direct, provider: 'custom' as const, base: 'https://example.org' }
   await expect(handleTranslation({ ...cfg, direct }, explain)).rejects.toThrow(/^模型服务拒绝计费（402）/)
+})
+
+it('uses an isolated paragraph request without saving or caching it', async () => {
+  const message = { type: 'TRANSLATE_PARAGRAPH' as const, payload: 'They swim together.' }
+  const send = mockChat('它们一起游泳。')
+  await expect(handleTranslation(cfg, message, true)).rejects.toThrow('无痕')
+  await expect(handleTranslation({ ...cfg, translationMode: 'browser' }, message)).rejects.toThrow('翻译方式')
+  expect(await handleTranslation(cfg, message)).toEqual({ translation: '它们一起游泳。' })
+  expect(send).toHaveBeenCalledTimes(1)
+  expect(JSON.parse(JSON.parse(send.mock.calls[0][1].body).messages[1].content)).toEqual({ text: message.payload })
+})
+
+it('checks sentence feedback fields, limits and disclosure to the model', async () => {
+  const data = { grammar: '时态', usage: '自然', improved: 'We drifted apart.', reason: '过去时', example: 'They drifted apart.', translation: '他们疏远了。' }
+  const message = { type: 'COACH_SENTENCE' as const, payload: { text: 'drift apart', sentence: 'We drift apart yesterday.', extra: 'private' } }
+  const send = mockChat(JSON.stringify(data))
+  await expect(handleTranslation({ ...cfg, translationMode: 'browser' }, message)).rejects.toThrow('模型直连')
+  await expect(handleTranslation(cfg, { ...message, payload: { text: 'one', sentence: 'X'.repeat(1001) } })).rejects.toThrow('1000')
+  expect(await handleTranslation(cfg, message)).toEqual(data)
+  expect(send).toHaveBeenCalledTimes(1)
+  expect(JSON.parse(JSON.parse(send.mock.calls[0][1].body).messages[1].content)).toEqual({ text: message.payload.text, sentence: message.payload.sentence })
+  mockChat('{"grammar":"OK"}')
+  await expect(handleTranslation(cfg, message)).rejects.toThrow('格式')
 })

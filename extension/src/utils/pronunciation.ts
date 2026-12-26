@@ -18,7 +18,12 @@ async function lookup(word: string) {
 }
 
 export async function pronunciation(text: string) {
-  const words = text.trim().toLowerCase().replaceAll('’', "'").split(/\s+/)
+  // A selection can include surrounding quotes, brackets or sentence punctuation.
+  // Keep apostrophes and hyphens inside words, and never join separate words.
+  const term = text.trim().replace(/[‘’]/g, "'")
+    .replace(/^[\p{Ps}\p{Pi}"]+|[\p{Pe}\p{Pf}".,!?;:…，。！？；：]+$/gu, '')
+    .replace(/^'(.+)'$/s, '$1')
+  const words = term.trim().toLowerCase().split(/\s+/)
   if (words.length > 5 || words.some(word => !/^[a-z][a-z'-]*$/.test(word))) return ''
   const matches = await Promise.all(words.map(lookup))
   if (matches.some(item => !item?.length)) return ''

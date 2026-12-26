@@ -80,6 +80,8 @@ button.primary:hover { background: #4035ae; }
   margin-bottom: 6px;
 }
 .close { margin-left: auto; padding: 6px; }
+.listen { flex: none; color: var(--accent); background: #eeedff; border-radius: 50%; padding: 5px; }
+.listen:hover { background: #e0deff; }
 .toast {
   text-align: center;
   background: #272651;
@@ -133,7 +135,9 @@ dialog .heading {
 @media (max-width: 330px) {
   .tools button { padding-inline: 6px; gap: 3px; }
 }
-.explanation .phonetic { margin-bottom: 5px; font-size: 13px; color: var(--muted); }
+.explanation .phonetic { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; font-size: 12px; color: var(--muted); }
+.phonetic span:first-child { flex: none; }
+.phonetic [lang="en-US-fonipa"] { color: var(--accent); font-size: 15px; }
 .phrase .heading { margin: 0 0 3px; font-size: 16px; }
 .phrase-label { background: #eeedff; border-radius: 6px; padding: 1px 6px; font-size: 11px; flex-shrink: 0; }
 .phrase .phrase-explain { margin-left: auto; background: #eeedff; color: var(--accent); padding: 4px 7px; font-size: 12px; }
@@ -149,5 +153,5 @@ dialog .heading {
   --line: #40465d;
 }
 :host([data-otter-dark]) :is(.surface, .variant, dialog.surface, .explanation, .tip) { background: #222636; color: #ebedf8; }
-:host([data-otter-dark]) :is(button:hover,.tools button.read,.original,.variant button,.saved-title .listen,.saved-actions .secondary) { background:#353456; color:#ded9ff; }
+:host([data-otter-dark]) :is(button:hover,.tools button.read,.original,.variant button,.listen,.saved-actions .secondary) { background:#353456; color:#ded9ff; }
 :host([data-otter-dark]) button.primary { background:#6454da; color:white; }

@@ -23,7 +23,9 @@ Try the sentence from the screenshot. Select **drift apart**, click 翻译 (Tran
 
 > Otters are less likely to **drift apart** when they hold paws.
 
-Use the speaker on the selection menu to hear the selection, 原句 to hear the full sentence, or 复制 to copy the selection. Under 设置 → 英文朗读, preview US or UK English and adjust the speed (0.5–2×), then click 保存设置. Automatic reading is off by default. Cards and daily reviews use the same voice preferences. Offline IPA remains American.
+Use the speaker on the selection menu to hear the selection, 原句 to hear the full sentence, or 复制 to copy the selection. After you click 解释 (Explain) or 翻译 (Translate), look below the word or phrase for its American IPA. The speaker beside the term reads it aloud even when offline IPA is unavailable.
+
+Under 设置 → 英文朗读, preview US or UK English and adjust the speed (0.5–2×), then click 保存设置. Automatic reading is off by default. Cards and daily reviews use the same voice preferences. Offline IPA remains American.
 
 Open Otter from the toolbar. The bottom bar has four tabs labeled 词库 (Vocabulary), 阅读 (Reading), 练习 (Practice) and 统计 (Statistics). The gear at the top right opens Settings. Find extension details under 高级与诊断 (Advanced and diagnostics).
 

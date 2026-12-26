@@ -8,7 +8,7 @@ import { Icon } from '../Icon'
 /* eslint-disable react-refresh/only-export-components */
 import type { Root } from 'react-dom/client'
 import { mountSurface } from './mount'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { APP_NAME, prefixedDomId } from '../brand'
 import type { ExplainResponse } from '../types'
 import { explain, preferences, selectionSource } from './translation'
@@ -65,7 +65,8 @@ function FloatingMenu({ source, page, paragraphs, phrase, text, sentence, top, l
   const [toast, setToast] = useState<string | null>(null)
   const [isError, setIsError] = useState(false)
   const [subject, setSubject] = useState(text)
-  const [ipa, setIpa] = useState('')
+  const [ipa, setIpa] = useState<string>()
+  const ipaRequest = useRef(0)
   const [copied, setCopied] = useState(false)
   const [actionError, setActionError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -150,11 +151,15 @@ function FloatingMenu({ source, page, paragraphs, phrase, text, sentence, top, l
   const handleExplain = async (term = text) => {
     setPreview(false)
     setSubject(term)
-    setIpa('')
+    setIpa(undefined)
     setToast(null)
     setActionError('')
+    const request = ++ipaRequest.current
     void chrome.runtime.sendMessage({ type: 'PRONUNCIATION', payload: term })
-      .then(value => { if (typeof value === 'string') setIpa(value) }).catch(() => {})
+      .catch(() => '')
+      .then(value => {
+        if (request === ipaRequest.current) setIpa(typeof value === 'string' ? value : '')
+      })
     setProgress(browser ? '正在翻译…' : '正在查询释义…')
     setResult(null)
     try {
@@ -225,13 +230,22 @@ function FloatingMenu({ source, page, paragraphs, phrase, text, sentence, top, l
       {!toast && result && (
         <div className="surface explanation" style={feedbackPosition} aria-label="选词释义">
           <div className="heading">
-            <Icon name="book" /> {subject}
+            <Icon name="book" />
+            <strong lang="en">{subject}</strong>
+            <button type="button" className="listen" aria-label={`朗读「${subject}」`} title="朗读当前词条"
+              onMouseDown={e => e.preventDefault()} onClick={e => { if (e.isTrusted) read(subject) }}>
+              <Icon name="speaker" size={16} />
+            </button>
             {result.cached && !preview && <small>本地缓存</small>}
             <button className="close" aria-label="关闭释义" onClick={onDone}>
               <Icon name="close" />
             </button>
           </div>
-          {ipa && <div className="phonetic">美 <span lang="en-US-fonipa">{ipa}</span></div>}
+          <div className="phonetic">
+            {ipa ? <><span>美式音标</span> <span lang="en-US-fonipa">{ipa}</span></>
+              : ipa === undefined ? '正在查询音标…' : '暂无离线音标'}
+          </div>
+          {actionError && <div className="save-error" role="alert">{actionError}</div>}
           {browser ? <div role="status">{result.explanation}</div> :
             <Explanation text={subject} sentence={sentence} page={page} prefs={preferences}
               initial={result} scope={scope} onPreview={setPreview}
@@ -239,7 +253,6 @@ function FloatingMenu({ source, page, paragraphs, phrase, text, sentence, top, l
                 await saveWord({ word: subject, sentence, ...source, explanation: value })
                 setResult({ explanation: value, saved: true })
               }} />}
-          {actionError && <div className="save-error" role="alert">{actionError}</div>}
           {result.saved === false && <div className="save-error" role="alert">自动收藏失败，请点击「保存」重试。</div>}
         </div>
       )}

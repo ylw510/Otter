@@ -27,7 +27,6 @@
 .saved-title span { margin-left: auto; flex: none; padding: 2px 8px; border-radius: 8px; font-size: 12px; }
 .saved-title .new { color: #914600; background: #fff4db; }
 .saved-title .learning { color: #2254ac; background: #e9f2ff; }
-.saved-title .listen { color: var(--accent); background: #eeedff; border-radius: 50%; padding: 5px; }
 .saved-card p, .saved-card blockquote { margin: 7px 0; white-space: pre-line; }
 .saved-card blockquote { border-left: 2px solid #c7d2fe; padding-left: 10px; color: var(--muted); font-size: 13px; }
 .saved-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
